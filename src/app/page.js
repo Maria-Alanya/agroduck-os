@@ -1,505 +1,342 @@
 "use client";
 import { useState, useEffect } from "react";
 import { 
-  LayoutDashboard, List, Stethoscope, Archive, FileText, Settings, 
-  Search, Download, Plus, ChevronLeft, ChevronRight, 
-  Calendar, User, Building2, CheckCircle2,
-  LogOut, ShieldCheck, CalendarDays, Syringe, UploadCloud, 
-  ImageIcon, Info, FileDown, Activity, Wheat, Scale, 
-  ClipboardType, CheckCircle, AlertCircle, ChevronDown,
-  Egg, Clock, AlertTriangle, Printer, Edit2, Trash2, BookOpen,
-  Lock, Mail, UserPlus // <-- ¡Estos son los nuevos para el Login!
+  BotMessageSquare, LayoutDashboard, List, Stethoscope, Archive, FileText,
+  ChevronDown, User, Building2, CheckCircle2,
+  LogOut, ShieldCheck, UploadCloud, 
+  ImageIcon, Info, Plus, AlertCircle,
+  Lock, Mail, Menu, X
 } from "lucide-react";
 
-export default function SistemaTradicional() {
-  // 1. Estados de la aplicación
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentView, setCurrentView] = useState('dashboard');
-  // Definimos la URL de la API: si está en la nube usará Vercel/Render, si estás en tu PC usará localhost
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
-  // 2. Si NO está autenticado, mostramos la pantalla de Login
-  if (!isAuthenticated) {
-    return <AuthScreen onLogin={() => setIsAuthenticated(true)} />;
+async function fetchConTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
-  
-  return (
-    <div className="min-h-screen bg-[#f3f4f6] flex font-sans text-gray-800">
-      
-      {/* SIDEBAR ADMINISTRATIVO */}
-      <aside className="bg-[#0b5c36] text-white w-64 flex flex-col h-screen sticky top-0 shadow-xl z-20">
-        <div className="p-5 flex items-center gap-3 border-b border-[#0f6b40]">
-          <div className="bg-white p-1.5 rounded-lg text-[#0b5c36]">
-            <Building2 size={24} />
-          </div>
-          <div>
-            <h1 className="font-bold text-lg leading-tight tracking-wide">AgroDuck OS</h1>
-            <p className="text-[10px] text-green-200 tracking-wider">Gestión Avícola Tradicional</p>
-          </div>
-        </div>
-        
-        <nav className="flex-1 py-6 overflow-y-auto">
-          <p className="px-6 text-[10px] font-bold uppercase tracking-wider text-green-300/70 mb-3">Módulo Operativo</p>
-          <ul className="space-y-1 px-3">
-            <li>
-              <button onClick={() => setCurrentView('dashboard')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${currentView === 'dashboard' ? 'bg-white text-[#0b5c36] shadow-sm' : 'text-green-50 hover:bg-[#0f6b40]'}`}>
-                <LayoutDashboard size={18} /> Panel Principal
-              </button>
-            </li>
-            <li>
-              <button onClick={() => setCurrentView('eclosion')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${currentView === 'eclosion' ? 'bg-white text-[#0b5c36] shadow-sm' : 'text-green-50 hover:bg-[#0f6b40]'}`}>
-                <List size={18} /> Control de Lotes
-              </button>
-            </li>
-            <li>
-              <button onClick={() => setCurrentView('sanidad')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${currentView === 'sanidad' ? 'bg-white text-[#0b5c36] shadow-sm' : 'text-green-50 hover:bg-[#0f6b40]'}`}>
-                <Stethoscope size={18} /> Control Sanitario
-              </button>
-            </li>
-            <li>
-              <button onClick={() => setCurrentView('nutricion')} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${currentView === 'nutricion' ? 'bg-white text-[#0b5c36] shadow-sm' : 'text-green-50 hover:bg-[#0f6b40]'}`}>
-                <Archive size={18} /> Alimentación y Silos
-              </button>
-            </li>
-            <li>
-              <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-green-50 hover:bg-[#0f6b40] transition-colors">
-                <FileText size={18} /> Reportes
-              </button>
-            </li>
-            <li>
-              <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-green-50 hover:bg-[#0f6b40] transition-colors">
-                <Settings size={18} /> Configuración
-              </button>
-            </li>
-          </ul>
-        </nav>
+}
 
-        <div className="p-4 bg-[#08482a] mt-auto">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-2 h-2 rounded-full bg-green-400"></div>
-            <div>
-              <p className="text-xs font-bold text-white">Licencia AgroDuck v3.4</p>
-              <p className="text-[10px] text-green-200">Servidor Local Granja Activo</p>
-            </div>
+export default function SistemaTradicional() {
+  // ==========================================
+  // VARIABLES DEL CHATBOT FLOTANTE DE IA
+  // ==========================================
+  const [chatAbierto, setChatAbierto] = useState(false);
+  const [mensajesChat, setMensajesChat] = useState([
+    { rol: 'ia', texto: '¡Hola! Soy la IA de AgroDuck. ¿Qué duda tienes sobre tus patos?' }
+  ]);
+  const [inputChat, setInputChat] = useState('');
+  const [cargandoChat, setCargandoChat] = useState(false);
+
+  const enviarMensajeChat = async (e) => {
+    e.preventDefault();
+    if (!inputChat.trim()) return;
+
+    const nuevoMensaje = { rol: 'usuario', texto: inputChat };
+    setMensajesChat((prev) => [...prev, nuevoMensaje]);
+    setInputChat('');
+    setCargandoChat(true);
+
+    try {
+      const response = await fetchConTimeout(`${API_URL}/api/ia/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: nuevoMensaje.texto }),
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.chat?.respuesta_asistente) {
+        setMensajesChat((prev) => [...prev, { rol: 'ia', texto: data.chat.respuesta_asistente }]);
+      } else {
+        setMensajesChat((prev) => [...prev, { rol: 'ia', texto: 'Error de IA: ' + (data.error || 'No se pudo responder.') }]);
+      }
+    } catch (error) {
+      const msg = error.name === 'AbortError'
+        ? 'La consulta tardó demasiado. Inténtalo de nuevo.'
+        : 'Error de conexión con el Backend.';
+      setMensajesChat((prev) => [...prev, { rol: 'ia', texto: msg }]);
+    } finally {
+      setCargandoChat(false);
+    }
+  };
+
+  // ==========================================
+  // ESTADOS PRINCIPALES DE LA APLICACIÓN
+  // ==========================================
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [usuarioActual, setUsuarioActual] = useState(null);
+  const [currentView, setCurrentView] = useState('dashboard');
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
+
+  if (!isAuthenticated) {
+    return (
+      <AuthScreen
+        onLogin={(usuario) => {
+          setUsuarioActual(usuario || null);
+          setIsAuthenticated(true);
+        }}
+      />
+    );
+  }
+
+  const cerrarSesion = () => {
+    setUsuarioActual(null);
+    setIsAuthenticated(false);
+    setCurrentView('dashboard');
+    setMenuMovilAbierto(false);
+  };
+
+  const navegarA = (vista) => {
+    setCurrentView(vista);
+    setMenuMovilAbierto(false);
+  };
+
+  const navItems = [
+    { id: 'dashboard', label: 'Panel Principal', icon: LayoutDashboard },
+    { id: 'eclosion', label: 'Nidos e Incubación', icon: List },
+    { id: 'sanidad', label: 'Control Sanitario', icon: Stethoscope },
+    { id: 'nutricion', label: 'Alimentación', icon: Archive },
+    { id: 'ia_chat', label: 'Asistente IA', icon: BotMessageSquare },
+  ];
+
+  const SidebarContenido = ({ esMovil = false }) => (
+    <div className="flex flex-col h-full bg-[#0b4628] text-white">
+      <div className="p-5 flex items-center justify-between border-b border-white/10">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="bg-white p-2 rounded-xl text-[#0b4628] shadow-sm shrink-0">
+            <Building2 size={22} />
           </div>
-          <button className="w-full flex items-center gap-2 justify-center text-xs text-green-200 hover:text-white transition-colors">
-            <LogOut size={14} /> Cerrar Sesión
-          </button>
+          <div className="min-w-0">
+            <h1 className="font-black text-lg leading-tight tracking-tight truncate">AgroDuck OS</h1>
+            <p className="text-[10px] text-emerald-200 tracking-wider uppercase truncate">Gestión Avícola</p>
+          </div>
         </div>
+        {esMovil && (
+          <button
+            type="button"
+            onClick={() => setMenuMovilAbierto(false)}
+            className="p-1.5 rounded-lg text-emerald-100 hover:bg-white/10 cursor-pointer"
+            aria-label="Cerrar menú"
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
+
+      <nav className="flex-1 py-5 overflow-y-auto">
+        <p className="px-5 text-[10px] font-bold uppercase tracking-widest text-emerald-200/70 mb-3">
+          Módulo Operativo
+        </p>
+        <ul className="space-y-1.5 px-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const activo = currentView === item.id;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => navegarA(item.id)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                    activo
+                      ? 'bg-white text-[#0b4628] shadow-md'
+                      : 'text-emerald-50 hover:bg-white/10'
+                  }`}
+                >
+                  <Icon size={18} className="shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="p-4 pb-10 bg-black/20 border-t border-white/10 mt-auto">
+        <div className="flex items-center gap-2.5 mb-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white truncate">DuckFarm AI v3.4</p>
+            <p className="text-[10px] text-emerald-200 truncate">Servidor Local Activo</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={cerrarSesion}
+          className="w-full flex items-center gap-2 justify-center text-xs font-semibold py-2.5 px-3 rounded-xl bg-white/10 text-emerald-50 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+        >
+          <LogOut size={14} /> Cerrar Sesión
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f4f6f5] font-sans text-slate-800">
+      
+      {/* SIDEBAR ESCRITORIO (>= lg) */}
+      <aside className="hidden lg:flex lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 flex-col shadow-xl">
+        <SidebarContenido />
       </aside>
 
-      {/* CONTENIDO CENTRAL */}
-      <main className="flex-1 flex flex-col h-screen overflow-y-auto bg-[#f8fafc]">
-        
-        {/* Top Bar (Info Global) */}
-        <div className="bg-white px-6 py-2 border-b border-gray-200 flex justify-between items-center text-xs text-gray-500 shadow-sm z-10 sticky top-0">
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 px-3 py-1.5 rounded-md font-medium text-gray-700 cursor-pointer hover:bg-gray-100 transition-colors">
-              <Building2 size={14} className="text-emerald-700" /> Granja El Manantial <ChevronDown size={12} />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Calendar size={14} /> 24 Octubre 2026 (Ciclo 42)
-            </div>
-          </div>
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-1.5 text-emerald-600 font-bold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> En línea <span className="text-gray-300 font-normal mx-1">•</span> <span className="text-gray-500 font-medium">Sync local activa</span>
-            </div>
-            <div className="flex items-center gap-3 text-right border-l border-gray-200 pl-6">
-              <div>
-                <p className="font-bold text-[#0f2942] leading-none">Carlos Mendoza</p>
-                <p className="text-[10px] text-gray-500">Administrador de Granja</p>
-              </div>
-              <div className="bg-[#0b5c36] p-1.5 rounded-lg text-white"><User size={16} /></div>
-            </div>
-          </div>
+      {/* DRAWER LATERAL MÓVIL (< lg) */}
+      {menuMovilAbierto && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div
+            onClick={() => setMenuMovilAbierto(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+          />
+          <aside className="relative z-50 w-64 max-w-[82vw] h-full shadow-2xl">
+            <SidebarContenido esMovil />
+          </aside>
         </div>
+      )}
 
-        {/* ÁREA DE TRABAJO */}
-        <div className="p-6 md:p-8 w-full mx-auto max-w-7xl">
+      {/* CONTENEDOR DESPLAZADO EN ESCRITORIO */}
+      <div className="lg:pl-64 flex flex-col min-h-screen">
+        
+        {/* HEADER STICKY */}
+        <header className="sticky top-0 z-20 bg-white px-3 sm:px-6 py-3 border-b border-gray-200 flex items-center justify-between gap-2 text-xs text-slate-600 shadow-xs">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMenuMovilAbierto(true)}
+              className="lg:hidden p-2 rounded-xl border border-gray-200 bg-gray-50 text-[#0b4628] hover:bg-gray-100 cursor-pointer shrink-0"
+              aria-label="Abrir menú"
+            >
+              <Menu size={18} />
+            </button>
+
+            <div className="flex items-center gap-1.5 sm:gap-2 bg-gray-50 border border-gray-200 px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold text-[#0b4628] min-w-0">
+              <Building2 size={14} className="shrink-0" />
+              <span className="truncate max-w-[100px] sm:max-w-[160px]">Granja Activa</span>
+              <ChevronDown size={12} className="shrink-0 opacity-70 hidden sm:block" />
+            </div>
+
+            <span className="hidden md:block text-slate-500 font-medium capitalize truncate">
+              {new Date().toLocaleDateString("es-PE", { day: "2-digit", month: "long", year: "numeric" })}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 text-[#0b4628] font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>En línea</span>
+            </div>
+
+            <div className="flex items-center gap-2 text-right sm:border-l sm:border-gray-200 sm:pl-4">
+              <div className="min-w-0 hidden xs:block sm:block">
+                <p className="font-bold text-slate-900 leading-none truncate max-w-[85px] sm:max-w-[140px]">
+                  {usuarioActual?.nombre_usuario || "maria"}
+                </p>
+                <p className="text-[10px] text-[#0b4628] font-medium mt-0.5 hidden sm:block">Operario</p>
+              </div>
+              <div className="bg-[#0b4628] p-2 rounded-xl text-white shadow-xs shrink-0">
+                <User size={15} />
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* CONTENEDOR PRINCIPAL (<main>) CON pb-28 OBLIGATORIO */}
+        <main className="max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-28 flex-1">
           {currentView === 'dashboard' && <DashboardProAdministrativo />}
           {currentView === 'sanidad' && <SanidadAdministrativo />}
           {currentView === 'nutricion' && <NutricionAdministrativo />}
           {currentView === 'eclosion' && <EclosionAdministrativo />}
-          {currentView === 'eclosion' && <div className="p-10 text-center text-gray-500 bg-white rounded-xl border border-gray-200">Registro de Lotes (En construcción)</div>}
+          {currentView === 'ia_chat' && <ModuloAsistenteIA />}
+        </main>
+      </div>
+
+      {/* BOTÓN FLOTANTE CHAT IA */}
+      {currentView !== 'ia_chat' && (
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
+          {chatAbierto && (
+            <div className="fixed inset-x-3 bottom-20 sm:inset-auto sm:bottom-16 sm:right-0 w-auto sm:w-96 bg-white border border-gray-200 rounded-2xl shadow-2xl flex flex-col h-[70dvh] sm:h-96 overflow-hidden sm:mb-3">
+              <div className="bg-[#0b4628] text-white px-4 py-3 font-bold text-sm flex items-center justify-between">
+                <span className="flex items-center gap-2"><BotMessageSquare size={16} /> Asistente Veterinario IA</span>
+                <button
+                  type="button"
+                  onClick={() => setChatAbierto(false)}
+                  className="text-emerald-100 hover:text-white p-1 rounded-lg cursor-pointer"
+                  aria-label="Cerrar chat"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="flex-1 p-3.5 overflow-y-auto bg-gray-50 flex flex-col gap-2.5">
+                {mensajesChat.map((msg, i) => (
+                  <div
+                    key={i}
+                    className={`p-3 rounded-2xl max-w-[88%] text-xs sm:text-sm leading-relaxed break-words ${
+                      msg.rol === 'ia'
+                        ? 'bg-white border border-gray-200 self-start text-slate-800 shadow-2xs'
+                        : 'bg-[#0b4628] text-white self-end shadow-2xs'
+                    }`}
+                  >
+                    {msg.texto}
+                  </div>
+                ))}
+                {cargandoChat && (
+                  <div className="self-start flex items-center gap-2 bg-white border border-gray-200 px-3 py-2 rounded-xl text-xs text-[#0b4628] font-medium animate-pulse max-w-full">
+                    <span className="w-2 h-2 rounded-full bg-[#0b4628] shrink-0" />
+                    <span className="truncate">Procesando consulta IA...</span>
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={enviarMensajeChat} className="p-2.5 bg-white border-t border-gray-200 flex gap-2">
+                <input 
+                  type="text" 
+                  value={inputChat}
+                  onChange={(e) => setInputChat(e.target.value)}
+                  placeholder="Escribe tu consulta..." 
+                  className="flex-1 min-w-0 px-3 py-2 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-[#0b4628] bg-gray-50"
+                  disabled={cargandoChat}
+                />
+                <button 
+                  type="submit" 
+                  disabled={cargandoChat || !inputChat.trim()}
+                  className="bg-[#0b4628] text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold disabled:opacity-50 hover:bg-[#083820] transition-colors cursor-pointer shrink-0"
+                >
+                  Enviar
+                </button>
+              </form>
+            </div>
+          )}
+
+          <button 
+            type="button"
+            onClick={() => setChatAbierto(!chatAbierto)}
+            aria-label={chatAbierto ? "Cerrar Chat IA" : "Abrir Chat IA"}
+            className="bg-[#0b4628] text-white w-12 h-12 sm:w-auto sm:h-auto sm:px-5 sm:py-3 rounded-full shadow-lg hover:bg-[#083820] transition-all flex items-center justify-center gap-2 font-bold text-sm cursor-pointer ml-auto border border-white/20"
+          >
+            {chatAbierto ? (
+              <>
+                <X size={20} />
+                <span className="hidden sm:inline">Cerrar</span>
+              </>
+            ) : (
+              <>
+                <BotMessageSquare size={20} />
+                <span className="hidden sm:inline">Chat IA</span>
+              </>
+            )}
+          </button>
         </div>
-      </main>
+      )}
     </div>
   );
 }
 
 // ==========================================
-// COMPONENTE: SANIDAD ADMINISTRATIVO (NUEVO)
-// ==========================================
-function SanidadAdministrativo() {
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      
-      {/* HEADER DE LA VISTA */}
-      <div className="flex flex-col lg:flex-row justify-between lg:items-start gap-4 mb-2">
-        <div>
-          <h2 className="text-3xl font-black text-[#0f2942] flex items-center gap-3 tracking-tight">
-            <Stethoscope className="text-[#0b5c36]" size={32} /> Control Sanitario y Vacunación
-          </h2>
-          <p className="text-sm text-gray-500 mt-2 max-w-2xl leading-relaxed">
-            Módulo administrativo de registro de tratamientos clínicos, inmunizaciones preventivas e inspección documental de lotes zootécnicos.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3 min-w-max">
-          <button className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-xl shadow-sm hover:bg-gray-50 transition-all">
-            <FileDown size={18} className="text-gray-400" /> Descargar Planilla Oficial (PDF)
-          </button>
-          <button className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-xl shadow-sm hover:bg-gray-50 transition-all">
-            <Download size={18} className="text-gray-400" /> Exportar Historial (CSV)
-          </button>
-        </div>
-      </div>
-
-      {/* 4 TARJETAS KPI */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Tarjeta 1 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:border-amber-200 transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Eventos Sanitarios<br/>Activos</span>
-            <div className="bg-amber-50 p-2 rounded-lg text-amber-600"><Stethoscope size={20}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">3</span>
-            <span className="text-sm font-bold text-gray-500">casos</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-500"></div> 2 ambulatorios • 1 en observación
-          </div>
-        </div>
-
-        {/* Tarjeta 2 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:border-emerald-200 transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Cobertura de<br/>Vacunación</span>
-            <div className="bg-emerald-50 p-2 rounded-lg text-emerald-600"><ShieldCheck size={20}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">98.5%</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div> Lotes con cronograma al día
-          </div>
-        </div>
-
-        {/* Tarjeta 3 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:border-blue-200 transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Tratamientos<br/>Aplicados</span>
-            <div className="bg-blue-50 p-2 rounded-lg text-blue-600"><Syringe size={20}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">42</span>
-            <span className="text-sm font-bold text-gray-500">registros</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-            <CalendarDays size={12} className="text-gray-400" /> Mes en curso (Octubre)
-          </div>
-        </div>
-
-        {/* Tarjeta 4 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:border-orange-200 transition-colors">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Próxima<br/>Inmunización</span>
-            <div className="bg-orange-50 p-2 rounded-lg text-orange-600"><CalendarDays size={20}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-orange-600">En 3 días</span>
-          </div>
-          <div className="text-xs text-gray-500 font-medium truncate">
-            Lote Pekín #05 • Cólera Aviar
-          </div>
-        </div>
-
-      </div>
-
-      {/* SECCIÓN MEDIA: FORMULARIO Y EVIDENCIA */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Formulario (Ocupa 2 columnas) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 lg:p-8 flex flex-col h-full">
-          <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-50">
-            <h3 className="text-lg font-black text-[#0f2942] flex items-center gap-2">
-              <FileText className="text-[#0b5c36]" size={20}/> Nuevo Registro Sanitario / Ficha Clínica
-            </h3>
-            <span className="bg-gray-100 text-gray-500 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-gray-400"></div> Captura Manual
-            </span>
-          </div>
-
-          <form className="space-y-5 flex-1 flex flex-col">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Fecha de Inspección / Aplicación</label>
-                <div className="relative">
-                  <input type="date" defaultValue="2026-10-24" className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Tipo de Evento Sanitario</label>
-                <select className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50 cursor-pointer appearance-none">
-                  <option>Vacunación Preventiva / Inmuniz...</option>
-                  <option>Tratamiento Clínico</option>
-                  <option>Revisión Podal / Rutina</option>
-                  <option>Desparasitación</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Lote y Galpón Asignado</label>
-                <select className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50 cursor-pointer appearance-none">
-                  <option>Lote Pekín #04 - Galpón 04 Norte</option>
-                  <option>Lote Pekín #05 - Galpón 02 Este</option>
-                  <option>Lote Reproductores A1 - Galpón 01</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Aves Tratadas / Insp.</label>
-                <input type="number" defaultValue="1" className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" />
-              </div>
-            </div>
-
-            <div className="flex-1 flex flex-col">
-              <div className="flex justify-between items-end mb-1.5">
-                <label className="block text-xs font-bold text-gray-600">Signos Observados (Captura Manual en Galpón)</label>
-                <span className="text-[10px] text-gray-400 italic">Anotación directa del operario</span>
-              </div>
-              <textarea 
-                className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50 resize-none flex-1 min-h-[100px]" 
-                placeholder="Describir detalladamente signos clínicos observados manualmente por el operario: letargo, postura reclinada, revisión podal, mucosas, consistencia fecal, plumaje húmedo..."
-              ></textarea>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Tratamiento / Insumo Aplicado</label>
-                <input type="text" placeholder="Ej. Pomada de óxido de zinc tópica" className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1.5">Profesional / Responsable a Cargo</label>
-                <input type="text" defaultValue="Dr. Carlos Mendoza (Médico Veteri...)" className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-50 mt-2">
-              <button type="button" className="px-6 py-3 text-sm font-bold text-gray-500 hover:text-gray-700 transition-colors">
-                Limpiar Campos
-              </button>
-              <button type="button" className="flex items-center gap-2 bg-[#0b5c36] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md shadow-green-900/20 hover:bg-[#08482a] transition-colors">
-                <Plus size={16} /> Guardar Registro en Ficha
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* Evidencia Fotográfica (Ocupa 1 columna) */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col h-full">
-          <div className="mb-4">
-            <h3 className="text-base font-black text-[#0f2942] flex items-center gap-2">
-              <ImageIcon className="text-[#0b5c36]" size={18}/> Evidencia Fotográfica de Campo
-            </h3>
-            <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-              Inspección visual documental para el expediente clínico del lote. Carga directa de fotografías tomadas en galpón.
-            </p>
-          </div>
-
-          <div className="border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-gray-100 transition-colors mb-4 group">
-            <div className="bg-blue-50 p-3 rounded-full mb-3 group-hover:scale-110 transition-transform">
-              <UploadCloud size={24} className="text-blue-600" />
-            </div>
-            <p className="text-sm font-bold text-[#0f2942]">Arrastra la fotografía aquí o haz clic para examinar</p>
-            <p className="text-[10px] text-gray-400 mt-2">Formatos soportados: JPG, PNG (máx. 10MB) • Archivo plano sin filtros</p>
-          </div>
-
-          <div className="border border-gray-200 rounded-xl overflow-hidden bg-white mb-4">
-            <img src="https://images.unsplash.com/photo-1548681528-6a5c45b66b42?q=80&w=400&auto=format&fit=crop" alt="Pato en galpón" className="w-full h-40 object-cover" />
-            <div className="p-3 bg-gray-50 flex justify-between items-start border-t border-gray-200">
-              <div>
-                <p className="text-xs font-bold text-[#0f2942] flex items-center gap-1"><ImageIcon size={12} className="text-[#0b5c36]"/> IMG-20241024-LOTE04.jpg</p>
-                <p className="text-[10px] text-gray-500 mt-0.5">Galpón 04 Norte • Registrado por: Operario C. Ramos</p>
-              </div>
-              <span className="text-[10px] font-medium text-gray-400 bg-gray-200 px-1.5 py-0.5 rounded">1200 x 896 px</span>
-            </div>
-          </div>
-
-          <div className="bg-blue-50/50 border border-blue-100 p-3 rounded-xl flex items-start gap-2 mt-auto">
-            <Info size={14} className="text-blue-500 mt-0.5 shrink-0" />
-            <p className="text-[10px] text-gray-600 leading-relaxed">
-              Las fotografías adjuntas constituyen respaldo visual inalterable para inspecciones del Servicio de Sanidad Animal y seguimiento evolutivo del médico veterinario de planta.
-            </p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* TABLA DE HISTORIAL */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        
-        {/* Cabecera Tabla */}
-        <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white">
-          <div>
-            <h3 className="text-lg font-black text-[#0f2942] flex items-center gap-2">
-              <List size={20} className="text-[#0b5c36]"/> Historial de Tratamientos y Vacunación
-            </h3>
-            <p className="text-xs text-gray-500 mt-1">Registro cronológico auditado de inmunizaciones y atenciones zootécnicas manuales.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Search size={14} className="text-gray-400"/></div>
-              <input type="text" placeholder="Buscar por Lote o Medicamento" className="pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0b5c36] w-full sm:w-64 text-gray-600 bg-gray-50" />
-            </div>
-            <select className="border border-gray-200 rounded-lg text-sm px-3 py-2 text-gray-600 outline-none focus:border-[#0b5c36] bg-gray-50">
-              <option>Tipo: Todos</option>
-            </select>
-            <select className="border border-gray-200 rounded-lg text-sm px-3 py-2 text-gray-600 outline-none focus:border-[#0b5c36] bg-gray-50">
-              <option>Estado: Todos</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Contenido Tabla */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-500 font-bold">
-                <th className="p-4 pl-6">FECHA</th>
-                <th className="p-4">LOTE Y GALPÓN</th>
-                <th className="p-4">TIPO DE EVENTO</th>
-                <th className="p-4">TRATAMIENTO / INSUMO</th>
-                <th className="p-4">DOSIS / VÍA</th>
-                <th className="p-4 pr-6">SIGNOS / MOTIVO OBSERVADO</th>
-              </tr>
-            </thead>
-            <tbody className="text-sm text-gray-700">
-              
-              <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942]">24/10/2026</td>
-                <td className="p-4">
-                  <p className="font-bold text-[#0f2942]">Lote Pekín #04</p>
-                  <p className="text-[11px] text-gray-500">Galpón 04 Norte</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-emerald-50 text-emerald-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-emerald-100">
-                    <Stethoscope size={12}/> Revisión Podal
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800">Pomada óxido de zinc + antiséptico</td>
-                <td className="p-4 text-xs text-gray-600">Tópica / Curación manual</td>
-                <td className="p-4 pr-6 text-xs text-gray-500">Pododermatitis leve en cojinete plantar...</td>
-              </tr>
-
-              <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942]">21/10/2026</td>
-                <td className="p-4">
-                  <p className="font-bold text-[#0f2942]">Lote Pekín #05</p>
-                  <p className="text-[11px] text-gray-500">Galpón 02 Este</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-blue-50 text-blue-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-blue-100">
-                    <ShieldCheck size={12}/> Inmunización
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800">Vacuna Cólera Aviar (Pasteurella)</td>
-                <td className="p-4 text-xs text-gray-600">Agua de bebida / 2000 aves</td>
-                <td className="p-4 pr-6 text-xs text-gray-500">Vacunación preventiva reglamentaria (Día 1...</td>
-              </tr>
-
-              <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942]">18/10/2026</td>
-                <td className="p-4">
-                  <p className="font-bold text-[#0f2942]">Lote Cherry Valley #12</p>
-                  <p className="text-[11px] text-gray-500">Galpón 03</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-amber-50 text-amber-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-amber-100">
-                    <Activity size={12}/> Tratamiento Clínico
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800">Complejo Multivitamínico + Electrólitos</td>
-                <td className="p-4 text-xs text-gray-600">Oral en tanques / 3 días</td>
-                <td className="p-4 pr-6 text-xs text-gray-500">Rehidratación zootécnica manual tras ola de...</td>
-              </tr>
-
-              <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942]">14/10/2026</td>
-                <td className="p-4">
-                  <p className="font-bold text-[#0f2942]">Lote Reproductoras A1</p>
-                  <p className="text-[11px] text-gray-500">Galpón 01</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-blue-50 text-blue-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-blue-100">
-                    <ShieldCheck size={12}/> Inmunización
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800">Vacuna Hepatitis Viral del Pato (DHV)</td>
-                <td className="p-4 text-xs text-gray-600">Subcutánea 0.5 ml / ave</td>
-                <td className="p-4 pr-6 text-xs text-gray-500">Inoculación profiláctica del plantel reprod...</td>
-              </tr>
-
-              <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942]">10/10/2026</td>
-                <td className="p-4">
-                  <p className="font-bold text-[#0f2942]">Lote Pekín #04</p>
-                  <p className="text-[11px] text-gray-500">Galpón 04 Norte</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-indigo-50 text-indigo-700 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-indigo-100">
-                    <Stethoscope size={12}/> Desparasitación
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800">Levamisol hidrocloruro 10%</td>
-                <td className="p-4 text-xs text-gray-600">Oral disuelto / 25 mg/kg</td>
-                <td className="p-4 pr-6 text-xs text-gray-500">Control parasitológico trimestral programado.</td>
-              </tr>
-
-              <tr className="hover:bg-gray-50 transition-colors">
-                <td className="p-4 pl-6 font-bold text-[#0f2942] opacity-70">27/10/2026</td>
-                <td className="p-4 opacity-70">
-                  <p className="font-bold text-[#0f2942]">Lote Pekín #05</p>
-                  <p className="text-[11px] text-gray-500">Galpón 02 Este</p>
-                </td>
-                <td className="p-4">
-                  <span className="bg-gray-100 text-gray-500 font-bold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 w-max border border-gray-200">
-                    <CalendarDays size={12}/> Vacunación Programada
-                  </span>
-                </td>
-                <td className="p-4 font-medium text-gray-800 opacity-70">Refuerzo Cólera Aviar</td>
-                <td className="p-4 text-xs text-gray-600 opacity-70">Agua de bebida / Dilución estándar</td>
-                <td className="p-4 pr-6 text-xs text-gray-500 opacity-70">Segundo ciclo preventivo según calendario...</td>
-              </tr>
-
-            </tbody>
-          </table>
-        </div>
-
-        {/* Paginación */}
-        <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-xs font-medium text-gray-500">
-          <span className="flex items-center gap-2"><ShieldCheck size={14} className="text-[#0b5c36]"/> Mostrando <strong>6</strong> de 42 registros <span className="text-gray-300 mx-1">•</span> Libro de Registro Sanitario N° 04-2026</span>
-          <div className="flex items-center gap-2">
-            <button className="flex items-center hover:text-[#0b5c36] px-2 py-1">Anterior</button>
-            <span className="bg-[#0b5c36] text-white w-7 h-7 flex items-center justify-center rounded-md font-bold shadow-sm">1</span>
-            <button className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-200 transition-colors">2</button>
-            <button className="flex items-center hover:text-[#0b5c36] px-2 py-1">Siguiente</button>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  );
-}
-
-// ==========================================
-// COMPONENTE: DASHBOARD ADMINISTRATIVO PRO (CON FORMULARIO DE LOTES)
+// COMPONENTE: PANEL PRINCIPAL (DASHBOARD)
 // ==========================================
 function DashboardProAdministrativo() {
-  // 1. Estados para el formulario y la lista dinámica de lotes
   const [codigoLote, setCodigoLote] = useState('LOT-NU-002');
   const [fechaInicioLote, setFechaInicioLote] = useState('2026-10-24');
   const [cantidadPatos, setCantidadPatos] = useState(3200);
@@ -508,28 +345,124 @@ function DashboardProAdministrativo() {
   const [estadoLote, setEstadoLote] = useState('activo');
   const [loadingLote, setLoadingLote] = useState(false);
 
-  // Estado para guardar los lotes que vienen de la base de datos
-  const [listaLotes, setListaLotes] = useState([]);
+  const [lugarGranja, setLugarGranja] = useState('');
+  const [actividadGranja, setActividadGranja] = useState('Crianza y Engorde de Patos');
+  const [loadingGranja, setLoadingGranja] = useState(false);
+  const [miGranja, setMiGranja] = useState(null);
 
-  // 2. Función para cargar los lotes desde FastAPI
+  const [listaLotes, setListaLotes] = useState([]);
+  const [totalNidos, setTotalNidos] = useState(0);
+
+  const [alertas, setAlertas] = useState([]);
+
+ const cargarAlertas = async () => {
+    try {
+      const token = localStorage.getItem("agroduck_token");
+
+      const response = await fetch(`${API_URL}/api/alertas?solo_pendientes=true`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await response.json();
+      console.log("Respuesta /api/alertas:", data);
+
+      if (response.ok && data.success) {
+        setAlertas(data.alertas || []);
+      } else {
+        setAlertas([]);
+      }
+    } catch (error) {
+      console.error("No se pudieron cargar las alertas:", error);
+    }
+  };
+
+  const resolverAlerta = async (alertaId) => {
+    try {
+      const token = localStorage.getItem("agroduck_token");
+
+      const response = await fetch(`${API_URL}/api/alertas/${alertaId}/resolver`, {
+        method: "PATCH",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setAlertas((prev) => prev.filter((a) => a.id !== alertaId));
+      }
+    } catch (error) {
+      alert("No se pudo marcar la alerta como resuelta.");
+    }
+  };
+
   const cargarLotes = async () => {
     try {
       const response = await fetch(`${API_URL}/api/lotes`);
       const data = await response.json();
-      if (data.success) {
-        setListaLotes(data.lotes);
-      }
+      if (data.success) setListaLotes(data.lotes);
     } catch (error) {
       console.error('No se pudieron cargar los lotes:', error);
     }
   };
 
-  // useEffect para que carguen los datos al abrir la vista
+  const cargarMiGranja = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/granjas`);
+      const data = await response.json();
+      if (data.success && data.granja) setMiGranja(data.granja);
+    } catch (error) {
+      console.error('No se pudo cargar la granja:', error);
+    }
+  };
+
+  const cargarConteoNidos = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/nidos`);
+      const data = await response.json();
+      if (data.success && Array.isArray(data.nidos)) setTotalNidos(data.nidos.length);
+    } catch (error) {
+      console.error('No se pudo cargar nidos:', error);
+    }
+  };
+
   useEffect(() => {
     cargarLotes();
+    cargarAlertas();
+    cargarMiGranja();
+    cargarConteoNidos();
   }, []);
 
-  // 3. Función para guardar el lote
+  const totalPatosReales = listaLotes.reduce((acc, l) => acc + (Number(l.cantidad_patos) || 0), 0);
+
+  const handleGuardarGranja = async (e) => {
+    e.preventDefault();
+    setLoadingGranja(true);
+    try {
+      const formData = new FormData();
+      formData.append("lugar", lugarGranja);
+      formData.append("actividad", actividadGranja);
+
+      const response = await fetch(`${API_URL}/api/granjas`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        alert('¡Nueva granja registrada en el sistema con éxito!');
+        setLugarGranja('');
+        cargarMiGranja();
+      } else {
+        alert(`Error al registrar: ${data.detail || 'Revise los datos.'}`);
+      }
+    } catch (error) {
+      alert('No se pudo conectar con el servidor.');
+    } finally {
+      setLoadingGranja(false);
+    }
+  };
+
   const handleGuardarLote = async (e) => {
     e.preventDefault();
     setLoadingLote(true);
@@ -537,7 +470,7 @@ function DashboardProAdministrativo() {
     const payload = {
       codigo_nombre: codigoLote,
       fecha_inicio: fechaInicioLote,
-      cantidad_patos: parseInt(cantidadPatos),
+      cantidad_patos: parseInt(cantidadPatos, 10),
       etapa: etapaLote,
       proposito: propositoLote,
       estado: estadoLote
@@ -549,121 +482,221 @@ function DashboardProAdministrativo() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const data = await response.json();
 
       if (response.ok && data.success) {
         alert('¡Lote registrado correctamente en el sistema!');
-        setLoadingLote(false);
         cargarLotes(); 
       } else {
         alert(`Error al registrar lote: ${data.detail || 'Verifique los datos.'}`);
-        setLoadingLote(false);
       }
     } catch (error) {
       alert('No se pudo conectar con el servidor backend.');
+    } finally {
       setLoadingLote(false);
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      
-      {/* 4 TARJETAS KPI */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        
-        {/* Tarjeta 1 */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-bold text-gray-400 tracking-wider">TOTAL DE PATOS</span>
-              <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded">Censo #42</span>
-            </div>
-            <div className="flex items-baseline gap-1 mt-2">
-              <span className="text-4xl font-black text-[#0f2942]">14,850</span>
-              <span className="text-sm font-bold text-gray-500">aves</span>
-            </div>
-            <p className="text-xs text-gray-500 mt-3 leading-relaxed">Distribuidas en 6 galpones activos (Censo manual de semana actual).</p>
-          </div>
-          <div className="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center text-xs">
-            <div className="flex items-center gap-1.5 text-emerald-600 font-medium"><CheckCircle2 size={14}/> Conteo validado</div>
-            <span className="font-bold text-gray-700">100% verificado</span>
-          </div>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-xs border border-gray-200">
+        <div className="bg-[#0b4628] p-3 rounded-2xl shadow-xs w-fit shrink-0 text-white">
+          <Building2 size={24} />
         </div>
-
-        {/* Tarjeta 2 */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-bold text-gray-400 tracking-wider">ALIMENTO CONSUMIDO</span>
-              <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded">Corte 18:00 hrs</span>
-            </div>
-            <div className="flex items-baseline gap-1 mt-2">
-              <span className="text-4xl font-black text-[#0f2942]">2,745</span>
-              <span className="text-sm font-bold text-gray-500">kg</span>
-            </div>
-            <p className="text-xs text-gray-500 mt-3 leading-relaxed">Ración acumulada del día (Promedio 185 g/ave según pesaje de tolvas).</p>
-          </div>
-          <div className="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center text-xs">
-            <div className="flex items-center gap-1.5 text-gray-500 font-medium"><Archive size={14}/> Tolvas centrales</div>
-            <span className="font-bold text-gray-700">Balance Diario</span>
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate">
+            {miGranja ? miGranja.lugar : 'Granja Principal'}
+          </h2>
+          <p className="text-xs sm:text-sm font-medium text-[#0b4628]">
+            {miGranja ? miGranja.actividad : 'Gestión Avícola de Patos'} 
+          </p>
         </div>
-
-        {/* Tarjeta 3 */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-bold text-gray-400 tracking-wider">NIDOS ACTIVOS</span>
-              <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2 py-0.5 rounded">Postura</span>
-            </div>
-            <div className="flex items-baseline gap-1 mt-2">
-              <span className="text-4xl font-black text-[#0f2942]">128</span>
-              <span className="text-sm font-bold text-gray-500">nidos</span>
-            </div>
-            <p className="text-xs text-gray-500 mt-3 leading-relaxed">De un total censado de 142 nidos (14 en mantenimiento higiénico).</p>
-          </div>
-          <div className="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center text-xs">
-            <div className="flex items-center gap-1.5 text-emerald-600 font-medium"><div className="w-2 h-2 rounded-full bg-emerald-500"></div> Disponibilidad</div>
-            <span className="font-bold text-gray-700">90.1% operativos</span>
-          </div>
-        </div>
-
-        {/* Tarjeta 4 */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-red-100 flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-bold text-red-400 tracking-wider">ALERTAS SANITARIAS</span>
-              <span className="bg-red-50 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded flex items-center gap-1"><div className="w-1.5 h-1.5 rounded-full bg-red-500"></div> Revisión</span>
-            </div>
-            <div className="flex items-baseline gap-1 mt-2">
-              <span className="text-4xl font-black text-red-600">03</span>
-              <span className="text-sm font-bold text-red-400">casos</span>
-            </div>
-            <p className="text-xs text-gray-500 mt-3 leading-relaxed">Revisiones zootécnicas pendientes de visita veterinaria (Galpones 01 y 04).</p>
-          </div>
-          <div className="mt-6 pt-4 border-t border-red-50 flex justify-between items-center text-xs">
-            <div className="flex items-center gap-1.5 text-red-500 font-medium"><Stethoscope size={14}/> Visita programada</div>
-            <span className="font-bold text-red-700">Mañana 09:00</span>
-          </div>
-        </div>
-
       </div>
 
-      {/* FORMULARIO DE APERTURA DE NUEVO LOTE */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 lg:p-8">
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
+      {/* TARJETAS KPI: grid-cols-1 sm:grid-cols-3 gap-4 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl p-5 shadow-xs border border-gray-200 flex flex-col justify-between">
           <div>
-            <h3 className="text-lg font-black text-[#0f2942]">Apertura de Nuevo Lote Avícola</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Formulario oficial de recepción de aves y alta en base de datos.</p>
+            <div className="flex justify-between items-center gap-2 mb-2">
+              <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase">Total de Patos</span>
+              <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                {listaLotes.length} lotes
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-black text-slate-900">{totalPatosReales.toLocaleString()}</span>
+              <span className="text-xs font-bold text-gray-500">aves</span>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">Suma censada en PostgreSQL.</p>
           </div>
-          <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
+          <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+            <span className="flex items-center gap-1.5 text-[#0b4628] font-semibold"><CheckCircle2 size={14}/> Sincronizado</span>
+            <span className="font-bold text-gray-600">BD Activa</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 shadow-xs border border-gray-200 flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-2">
+              <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase">Lotes Activos</span>
+              <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                Operativo
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-black text-slate-900">{listaLotes.filter(l => l.estado === 'activo').length}</span>
+              <span className="text-xs font-bold text-gray-500">lotes</span>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">Parvadas en control zootécnico.</p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+            <span className="flex items-center gap-1.5 text-gray-500 font-medium"><Archive size={14}/> Seguimiento</span>
+            <span className="font-bold text-[#0b4628]">En línea</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 shadow-xs border border-gray-200 flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-2">
+              <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase">Nidos Registrados</span>
+              <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">
+                Incubación
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5 mt-1">
+              <span className="text-3xl font-black text-slate-900">{totalNidos}</span>
+              <span className="text-xs font-bold text-gray-500">nidos</span>
+            </div>
+            <p className="text-xs text-gray-500 mt-2">Cajas nidales monitoreadas.</p>
+          </div>
+          <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-xs">
+            <span className="flex items-center gap-1.5 text-[#0b4628] font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Monitoreo</span>
+            <span className="font-bold text-gray-600">RF-IA-03</span>
+          </div>
+        </div>
+      </div>
+
+      {/* SECCIÓN DE ALERTAS AUTOMÁTICAS (RF-46 a RF-54 / RF-IA-01 / RF-IA-03) */}
+      <div className="bg-white rounded-2xl border border-red-200 shadow-sm p-5 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-3 w-3 rounded-full bg-red-600 animate-pulse" />
+            <h3 className="text-lg font-bold text-slate-800">
+              Alertas Activas del Sistema ({alertas.length})
+            </h3>
+          </div>
+          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+            Monitoreo IA en Tiempo Real
+          </span>
+        </div>
+
+        {alertas.length === 0 ? (
+          <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-100">
+            No hay alertas críticas pendientes en la granja.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {alertas.map((alerta) => {
+              const esIncubacion = alerta.tipo_alerta === "riesgo_abandono";
+              return (
+                <div
+                  key={alerta.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-red-50/70 border border-red-200"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold uppercase px-2.5 py-0.5 rounded-md bg-red-600 text-white">
+                        {esIncubacion ? "Incubación · Riesgo Alto" : "Sanidad · Alerta IA"}
+                      </span>
+                      {alerta.lote_nombre && (
+                        <span className="text-xs font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
+                          Lote: {alerta.lote_nombre}
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-500">
+                        {new Date(alerta.fecha_generacion).toLocaleString("es-PE")}
+                      </span>
+                    </div>
+                    <p className="text-sm font-medium text-slate-800">{alerta.mensaje}</p>
+                  </div>
+
+                  <button
+                    onClick={() => resolverAlerta(alerta.id)}
+                    className="shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-[#0b4628] text-white hover:bg-[#08351e] transition cursor-pointer"
+                  >
+                    Marcar como resuelta
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* FORMULARIO NUEVA GRANJA */}
+      <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
+          <div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">Registro de Nueva Granja / Sucursal</h3>
+            <p className="text-xs text-gray-500 mt-0.5">Da de alta una ubicación para la gestión avícola.</p>
+          </div>
+          <span className="text-[10px] font-bold text-[#0b4628] bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 uppercase tracking-wider">
+            Nueva Locación
+          </span>
+        </div>
+
+        <form onSubmit={handleGuardarGranja} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nombre o Lugar de la Granja *</label>
+              <input 
+                type="text" 
+                required
+                value={lugarGranja} 
+                onChange={(e) => setLugarGranja(e.target.value)}
+                placeholder="Ej. Granja El Manantial - Huánuco"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Actividad Comercial *</label>
+              <input 
+                type="text" 
+                required
+                value={actividadGranja} 
+                onChange={(e) => setActividadGranja(e.target.value)}
+                placeholder="Ej. Crianza y Engorde"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button 
+              type="submit" 
+              disabled={loadingGranja} 
+              className="w-full sm:w-auto bg-slate-900 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {loadingGranja ? 'Registrando...' : 'Dar de alta nueva Granja'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* FORMULARIO NUEVO LOTE */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-5 sm:p-6">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
+          <div>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">Apertura de Nuevo Lote Avícola</h3>
+            <p className="text-xs text-gray-500 mt-0.5">Recepción de aves y alta directa en base de datos.</p>
+          </div>
+          <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-3 py-1 rounded-full border border-emerald-200 uppercase tracking-wider">
             Registro Oficial
           </span>
         </div>
 
-        <form onSubmit={handleGuardarLote} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <form onSubmit={handleGuardarLote} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Código / Nombre de Lote *</label>
               <input 
@@ -671,7 +704,7 @@ function DashboardProAdministrativo() {
                 value={codigoLote}
                 onChange={(e) => setCodigoLote(e.target.value)}
                 required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
               />
             </div>
             <div>
@@ -681,7 +714,7 @@ function DashboardProAdministrativo() {
                 value={fechaInicioLote}
                 onChange={(e) => setFechaInicioLote(e.target.value)}
                 required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
               />
             </div>
             <div>
@@ -691,18 +724,15 @@ function DashboardProAdministrativo() {
                 value={cantidadPatos}
                 onChange={(e) => setCantidadPatos(e.target.value)}
                 required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Etapa Actual del Lote *</label>
               <select 
                 value={etapaLote}
                 onChange={(e) => setEtapaLote(e.target.value)}
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
               >
                 <option value="iniciacion">Iniciación</option>
                 <option value="crecimiento">Crecimiento</option>
@@ -715,7 +745,7 @@ function DashboardProAdministrativo() {
               <select 
                 value={propositoLote}
                 onChange={(e) => setPropositoLote(e.target.value)}
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
               >
                 <option value="carne">Carne</option>
                 <option value="huevo">Huevo</option>
@@ -727,7 +757,7 @@ function DashboardProAdministrativo() {
               <select 
                 value={estadoLote}
                 onChange={(e) => setEstadoLote(e.target.value)}
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
               >
                 <option value="activo">Activo</option>
                 <option value="finalizado">Finalizado</option>
@@ -735,11 +765,11 @@ function DashboardProAdministrativo() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-3">
+          <div className="flex justify-end pt-2">
             <button 
               type="submit" 
               disabled={loadingLote}
-              className="bg-[#0b5c36] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-[#084729] transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto bg-[#0b4628] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors cursor-pointer disabled:opacity-50"
             >
               {loadingLote ? 'Registrando...' : 'Registrar Nuevo Lote en Sistema'}
             </button>
@@ -747,48 +777,49 @@ function DashboardProAdministrativo() {
         </form>
       </div>
 
-      {/* TABLA DINÁMICA DE LOTES (Conectada a la Base de Datos) */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-        
-        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+      {/* TABLA DINÁMICA DE LOTES */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2">
           <div className="flex items-center gap-3">
-            <h3 className="text-lg font-black text-[#0f2942]">Lotes Registrados en Base de Datos</h3>
-            <span className="bg-blue-50 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-md">{listaLotes.length} Lotes en total</span>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">Lotes Registrados en Base de Datos</h3>
+            <span className="bg-emerald-50 text-[#0b4628] text-xs font-bold px-2.5 py-1 rounded-full border border-emerald-200">
+              {listaLotes.length} en total
+            </span>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse min-w-[600px]">
             <thead>
-              <tr className="bg-gray-50/50 border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-500 font-bold">
-                <th className="p-4 pl-6">CÓDIGO DE LOTE</th>
-                <th className="p-4">PROPÓSITO</th>
-                <th className="p-4">ETAPA</th>
-                <th className="p-4">FECHA INICIO</th>
-                <th className="p-4">POBLACIÓN CENSADA</th>
-                <th className="p-4">ESTADO</th>
+              <tr className="bg-gray-50 border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-500 font-bold">
+                <th className="p-4 pl-6">Código de Lote</th>
+                <th className="p-4">Propósito</th>
+                <th className="p-4">Etapa</th>
+                <th className="p-4">Fecha Inicio</th>
+                <th className="p-4">Población</th>
+                <th className="p-4">Estado</th>
               </tr>
             </thead>
-            <tbody className="text-sm text-gray-700">
+            <tbody className="text-xs sm:text-sm text-gray-700">
               {listaLotes.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="p-6 text-center text-gray-400">No hay lotes registrados todavía. ¡Crea el primero arriba!</td>
+                  <td colSpan="6" className="p-6 text-center text-gray-400">No hay lotes registrados todavía.</td>
                 </tr>
               ) : (
                 listaLotes.map((lote) => (
                   <tr key={lote.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                    <td className="p-4 pl-6 font-black text-[#0f2942]">{lote.codigo_nombre}</td>
+                    <td className="p-4 pl-6 font-black text-slate-900 whitespace-nowrap">{lote.codigo_nombre}</td>
                     <td className="p-4 capitalize">{lote.proposito}</td>
                     <td className="p-4">
-                      <span className="bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-full text-xs capitalize">
+                      <span className="bg-emerald-50 text-[#0b4628] font-bold px-3 py-1 rounded-full text-xs capitalize border border-emerald-200">
                         {lote.etapa}
                       </span>
                     </td>
-                    <td className="p-4 text-xs text-gray-500">{lote.fecha_inicio}</td>
-                    <td className="p-4 font-black text-[#0f2942]">{lote.cantidad_patos} aves</td>
+                    <td className="p-4 text-xs text-gray-500 whitespace-nowrap">{lote.fecha_inicio}</td>
+                    <td className="p-4 font-black text-slate-900 whitespace-nowrap">{lote.cantidad_patos} aves</td>
                     <td className="p-4">
-                      <div className="flex items-center gap-1.5 font-bold text-emerald-600 text-xs capitalize">
-                        <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></div> {lote.estado}
+                      <div className="flex items-center gap-1.5 font-bold text-[#0b4628] text-xs capitalize">
+                        <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" /> {lote.estado}
                       </div>
                     </td>
                   </tr>
@@ -797,452 +828,25 @@ function DashboardProAdministrativo() {
             </tbody>
           </table>
         </div>
-
       </div>
-
     </div>
   );
 }
 
 // ==========================================
-// COMPONENTE: NUTRICIÓN Y SILOS (NUEVO)
-// ==========================================
-function NutricionAdministrativo() {
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      
-      {/* HEADER DE LA VISTA */}
-      <div className="flex flex-col lg:flex-row justify-between lg:items-start gap-4 mb-2">
-        <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">
-            <Wheat size={12} /> <span>AgroDuck OS</span> <ChevronRight size={12} /> <span className="text-[#0b5c36]">Control Zootécnico</span>
-          </div>
-          <h2 className="text-3xl font-black text-[#0f2942] tracking-tight">
-            Control Nutricional y Alimentación
-          </h2>
-          <p className="text-sm text-gray-500 mt-2 max-w-2xl leading-relaxed">
-            Módulo administrativo de pesaje manual, asignación de raciones y registro de consumo diario por lote zootécnico.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3 min-w-max items-start">
-          <button className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-lg shadow-sm hover:bg-gray-50 transition-all">
-            <FileDown size={16} className="text-gray-400" /> Planilla PDF
-          </button>
-          <button className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-bold rounded-lg shadow-sm hover:bg-gray-50 transition-all">
-            <Download size={16} className="text-gray-400" /> Exportar CSV
-          </button>
-          <button className="flex items-center justify-center gap-2 px-4 py-2 bg-[#0b5c36] text-white text-sm font-bold rounded-lg shadow-md shadow-green-900/20 hover:bg-[#08482a] transition-all">
-            <Plus size={16} /> Nuevo Pesaje Manual
-          </button>
-        </div>
-      </div>
-
-      {/* ALERTA / PROTOCOLO */}
-      <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-start gap-4 shadow-sm">
-        <div className="bg-emerald-50 p-2.5 rounded-lg text-emerald-700 shrink-0">
-          <ClipboardType size={20} />
-        </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-3 mb-1">
-            <h4 className="font-bold text-[#0f2942] text-sm">Protocolo de Registro en Balanza de Tolva</h4>
-            <span className="bg-gray-100 text-gray-500 text-[10px] font-bold px-2 py-0.5 rounded">Báscula Mecánica #1 y #2 Operativas</span>
-          </div>
-          <p className="text-xs text-gray-500">Taras de carretilla (18.5 kg) y baldes de dosificación calibradas a las 06:00 AM. Registre cada bache pesado antes de vaciar en comederos lineales y tolvas de tolva-silo.</p>
-        </div>
-        <div className="text-right shrink-0">
-          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Última Tara Verificada</p>
-          <p className="text-xs font-bold text-gray-700">Hoy, 06:15 AM <span className="font-normal text-gray-500">(P. Morales)</span></p>
-        </div>
-      </div>
-
-      {/* 4 TARJETAS KPI */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Tarjeta 1 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Consumo Acumulado<br/>(Mes)</span>
-            <div className="text-[#0b5c36]"><Archive size={18}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">38,420</span>
-            <span className="text-sm font-bold text-gray-500">kg</span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span>Total pesado en tolvas y comederos</span>
-            <span className="font-bold text-[#0b5c36]">Octubre</span>
-          </div>
-        </div>
-
-        {/* Tarjeta 2 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Consumo Promedio<br/>Diario</span>
-            <div className="text-emerald-600"><Scale size={18}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">182.4</span>
-            <span className="text-sm font-bold text-gray-500">g / ave / día</span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span>Cálculo zootécnico manual sobre 14,850 aves</span>
-            <span className="font-bold text-gray-700">Cálculo 24h</span>
-          </div>
-        </div>
-
-        {/* Tarjeta 3 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Lotes Alimentados<br/>Hoy</span>
-            <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 rounded">Al día</span>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">5</span>
-            <span className="text-sm font-bold text-gray-500">de 5 activos</span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span>Galpones 01, 02, 03, 04, 05 completados</span>
-            <span className="font-bold text-emerald-600">100%</span>
-          </div>
-        </div>
-
-        {/* Tarjeta 4 */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-[11px] font-bold text-gray-500 tracking-wider uppercase">Stock Físico en Silo<br/>&nbsp;</span>
-            <div className="text-amber-600"><Building2 size={18}/></div>
-          </div>
-          <div className="flex items-baseline gap-1 mb-4">
-            <span className="text-3xl font-black text-[#0f2942]">12,650</span>
-            <span className="text-sm font-bold text-gray-500">kg</span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span>Inventario físico verificado en báscula de patio</span>
-            <span className="font-bold text-amber-700">Aforo manual</span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* SECCIÓN MEDIA: FORMULARIO Y TABLA */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Formulario (1 Columna) */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col h-full">
-          <div className="flex justify-between items-start mb-6 pb-4 border-b border-gray-50">
-            <h3 className="text-base font-black text-[#0f2942] flex items-center gap-2 leading-tight">
-              <ClipboardType className="text-[#0b5c36]" size={20}/> Formulario de Registro<br/>de Alimentación
-            </h3>
-            <span className="border border-gray-200 text-gray-500 text-[9px] font-bold px-2 py-1 rounded text-center uppercase tracking-wider">
-              Registro Manual<br/>en Galpón
-            </span>
-          </div>
-
-          <form className="space-y-4 flex-1 flex flex-col">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">Fecha de Suministro *</label>
-                <input type="date" defaultValue="2026-10-24" className="w-full border border-gray-200 p-2 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">Turno de Reparto *</label>
-                <select className="w-full border border-gray-200 p-2 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer appearance-none">
-                  <option>Mañana (07:00 - 09:00)</option>
-                  <option>Tarde (15:00 - 17:00)</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Asignación de Lote y Galpón *</label>
-              <select className="w-full border border-gray-200 p-2 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer appearance-none">
-                <option>Lote Pekín #04 • Galpón 04 Norte (3,400 aves)</option>
-                <option>Lote Pekín #05 • Galpón 02 Este (2,850 aves)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1.5">Etapa Zootécnica de Crianza *</label>
-              <div className="grid grid-cols-4 gap-1.5 bg-gray-50 p-1 rounded-lg border border-gray-200">
-                <button type="button" className="text-[10px] font-bold py-1.5 rounded bg-white text-gray-500 border border-gray-200 shadow-sm">Iniciación</button>
-                <button type="button" className="text-[10px] font-bold py-1.5 rounded bg-white text-gray-500 border border-gray-200 shadow-sm">Crecimiento</button>
-                <button type="button" className="text-[10px] font-bold py-1.5 rounded bg-[#0b5c36] text-white shadow-sm">Engorde</button>
-                <button type="button" className="text-[10px] font-bold py-1.5 rounded bg-white text-gray-500 border border-gray-200 shadow-sm">Reproducción</button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Tipo de Alimento / Fórmula de Granja *</label>
-              <select className="w-full border border-gray-200 p-2 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer appearance-none">
-                <option>Ración Engorde Grano Partido 16% PB (Tolva Ccr)</option>
-                <option>Harina de Inicio 22% PB Micropellet</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">Cantidad Pesada en Balanza *</label>
-                <div className="flex border border-gray-200 rounded-lg overflow-hidden focus-within:border-[#0b5c36]">
-                  <input type="number" placeholder="Ej: 520" className="w-full p-2 text-sm outline-none text-gray-700" />
-                  <div className="bg-gray-50 border-l border-gray-200 px-3 flex items-center text-xs font-bold text-gray-500">kg</div>
-                </div>
-                <p className="text-[9px] text-gray-400 mt-1">Tara de carretilla descontada</p>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">Comederos / Tolvas Abastecidas *</label>
-                <input type="number" defaultValue="18" className="w-full border border-gray-200 p-2 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" />
-                <p className="text-[9px] text-gray-400 mt-1 text-right">Verificación visual de nivel</p>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-gray-600 mb-1">Operario Responsable de Báscula / Despacho *</label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><User size={14} className="text-gray-400"/></div>
-                <input type="text" defaultValue="Carlos Mendoza" className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" />
-              </div>
-            </div>
-
-            <div className="flex-1 flex flex-col">
-              <div className="flex justify-between items-end mb-1">
-                <label className="block text-[11px] font-bold text-gray-600">Observaciones Nutricionales (Anotación Manual)</label>
-                <span className="text-[9px] text-gray-400 italic">Libreta de campo</span>
-              </div>
-              <textarea 
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white resize-none flex-1 min-h-[60px]" 
-                placeholder="Registrar textura del grano, apetencia observada, humedad de la cama alrededor de tolvas, remanente anterior..."
-              ></textarea>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <button type="button" className="w-1/3 py-2.5 bg-gray-50 border border-gray-200 text-sm font-bold text-gray-600 rounded-lg hover:bg-gray-100 transition-colors">
-                Limpiar Formulario
-              </button>
-              <button type="button" className="w-2/3 flex items-center justify-center gap-2 bg-[#0b5c36] text-white py-2.5 rounded-lg text-sm font-bold shadow-sm hover:bg-[#08482a] transition-colors">
-                <Archive size={16} /> Guardar Registro
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {/* Historial (2 Columnas) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-full">
-          
-          <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-white">
-            <h3 className="text-base font-black text-[#0f2942] flex items-center gap-2">
-              <Archive size={18} className="text-[#0b5c36]"/> Historial de Alimentación
-            </h3>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Libro de Tolva • Octubre 2026</p>
-          </div>
-
-          <div className="px-5 py-3 border-b border-gray-100 bg-gray-50/50 flex flex-wrap gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Search size={14} className="text-gray-400"/></div>
-              <input type="text" placeholder="Buscar por Lote o Alimento..." className="pl-9 pr-4 py-1.5 border border-gray-200 rounded-md text-xs outline-none focus:border-[#0b5c36] w-full text-gray-600 bg-white" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-gray-500">Etapa:</span>
-              <select className="border border-gray-200 rounded-md text-xs px-2 py-1.5 text-gray-600 outline-none focus:border-[#0b5c36] bg-white">
-                <option>Todas</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-gray-500">Galpón:</span>
-              <select className="border border-gray-200 rounded-md text-xs px-2 py-1.5 text-gray-600 outline-none focus:border-[#0b5c36] bg-white">
-                <option>Todos</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto flex-1">
-            <table className="w-full text-left border-collapse min-w-[600px]">
-              <thead>
-                <tr className="bg-gray-50/80 border-b border-gray-200 text-[9px] uppercase tracking-widest text-gray-500 font-bold">
-                  <th className="p-3 pl-5">FECHA / TURNO</th>
-                  <th className="p-3">LOTE Y GALPÓN</th>
-                  <th className="p-3">ETAPA</th>
-                  <th className="p-3">ALIMENTO SUMINISTRADO</th>
-                  <th className="p-3 text-right pr-5">CANTIDAD (KG)</th>
-                </tr>
-              </thead>
-              <tbody className="text-xs text-gray-700">
-                
-                <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                  <td className="p-3 pl-5">
-                    <p className="font-bold text-[#0f2942]">24/10/2026</p>
-                    <p className="text-[10px] text-gray-500">07:30 • Mañana</p>
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#0f2942]">Lote Pekín #04</p>
-                    <p className="text-[10px] text-gray-500">Galpón 04 Norte</p>
-                  </td>
-                  <td className="p-3"><span className="bg-emerald-50 text-emerald-700 font-bold px-2.5 py-1 rounded border border-emerald-100 text-[10px]">Engorde</span></td>
-                  <td className="p-3 text-[11px] text-gray-600 leading-tight">Ración Engorde 16% PB<br/>Grano partido • 18 tolvas</td>
-                  <td className="p-3 text-right pr-5 font-black text-emerald-600 text-sm">540 kg</td>
-                </tr>
-
-                <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                  <td className="p-3 pl-5">
-                    <p className="font-bold text-[#0f2942]">24/10/2026</p>
-                    <p className="text-[10px] text-gray-500">08:00 • Mañana</p>
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#0f2942]">Lote Pekín #05</p>
-                    <p className="text-[10px] text-gray-500">Galpón 02 Este</p>
-                  </td>
-                  <td className="p-3"><span className="bg-indigo-50 text-indigo-700 font-bold px-2.5 py-1 rounded border border-indigo-100 text-[10px]">Iniciación</span></td>
-                  <td className="p-3 text-[11px] text-gray-600 leading-tight">Harina de Inicio 22% PB<br/>Micropellet • 12 tolvas</td>
-                  <td className="p-3 text-right pr-5 font-black text-[#0f2942] text-sm">280 kg</td>
-                </tr>
-
-                <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                  <td className="p-3 pl-5">
-                    <p className="font-bold text-[#0f2942]">23/10/2026</p>
-                    <p className="text-[10px] text-gray-500">16:00 • Tarde</p>
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#0f2942]">Lote Cherry Valley #12</p>
-                    <p className="text-[10px] text-gray-500">Galpón 03</p>
-                  </td>
-                  <td className="p-3"><span className="bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded border border-blue-100 text-[10px]">Crecimiento</span></td>
-                  <td className="p-3 text-[11px] text-gray-600 leading-tight">Pellet Crecimiento 19% PB<br/>Peletizado 3mm • 20 tolvas</td>
-                  <td className="p-3 text-right pr-5 font-black text-[#0f2942] text-sm">460 kg</td>
-                </tr>
-
-                <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-                  <td className="p-3 pl-5">
-                    <p className="font-bold text-[#0f2942]">23/10/2026</p>
-                    <p className="text-[10px] text-gray-500">08:15 • Mañana</p>
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#0f2942]">Lote Reproductoras A1</p>
-                    <p className="text-[10px] text-gray-500">Galpón 01</p>
-                  </td>
-                  <td className="p-3"><span className="bg-amber-50 text-amber-700 font-bold px-2.5 py-1 rounded border border-amber-100 text-[10px]">Reproducción</span></td>
-                  <td className="p-3 text-[11px] text-gray-600 leading-tight">Suplemento Postura + Calcio<br/>Concha molida • 10 tolvas</td>
-                  <td className="p-3 text-right pr-5 font-black text-[#0f2942] text-sm">210 kg</td>
-                </tr>
-                
-                <tr className="hover:bg-gray-50 transition-colors">
-                  <td className="p-3 pl-5">
-                    <p className="font-bold text-[#0f2942]">22/10/2026</p>
-                    <p className="text-[10px] text-gray-500">16:30 • Tarde</p>
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#0f2942]">Lote Pekín #04</p>
-                    <p className="text-[10px] text-gray-500">Galpón 04 Norte</p>
-                  </td>
-                  <td className="p-3"><span className="bg-emerald-50 text-emerald-700 font-bold px-2.5 py-1 rounded border border-emerald-100 text-[10px]">Engorde</span></td>
-                  <td className="p-3 text-[11px] text-gray-600 leading-tight">Ración Engorde 16% PB<br/>Grano partido • 18 tolvas</td>
-                  <td className="p-3 text-right pr-5 font-black text-[#0f2942] text-sm">535 kg</td>
-                </tr>
-
-              </tbody>
-            </table>
-          </div>
-
-          <div className="p-3 bg-gray-50 border-t border-gray-100 flex justify-between items-center text-[10px] font-medium text-gray-500">
-            <span>Mostrando <strong>5</strong> de 142 registros físicos • Pág. 1 de 29</span>
-            <div className="flex items-center gap-1">
-              <button className="flex items-center hover:text-[#0b5c36] px-1 text-gray-400"><ChevronLeft size={14}/> Anterior</button>
-              <span className="bg-[#0b5c36] text-white w-6 h-6 flex items-center justify-center rounded font-bold shadow-sm">1</span>
-              <button className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-200 transition-colors">2</button>
-              <button className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-200 transition-colors">3</button>
-              <button className="flex items-center hover:text-[#0b5c36] px-1 text-gray-700 font-bold">Siguiente <ChevronRight size={14}/></button>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* FOOTER WIDGETS (3 Columnas) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Widget 1 */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-widest">Capacidad de Tolvas por Galpón</h4>
-            <Building2 size={14} className="text-emerald-500" />
-          </div>
-          <div className="space-y-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-gray-500">Galpón 01 (Reprod.)</span>
-              <span className="font-bold text-gray-700">12 tolvas lineales (300 kg cap.)</span>
-            </div>
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-gray-500">Galpón 02 (Iniciación)</span>
-              <span className="font-bold text-gray-700">14 comederos tolva baby (400 kg cap.)</span>
-            </div>
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-gray-500">Galpón 03 (Crecim.)</span>
-              <span className="font-bold text-gray-700">22 tolvas canaleta (800 kg cap.)</span>
-            </div>
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-gray-500">Galpón 04 (Engorde)</span>
-              <span className="font-bold text-gray-700">24 tolvas automáticas (950 kg cap.)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Widget 2 */}
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-widest">Inspección de Grano y Cereal</h4>
-            <CheckCircle2 size={14} className="text-amber-500" />
-          </div>
-          <ul className="space-y-2 text-[11px] text-gray-600">
-            <li className="flex items-start gap-2">
-              <CheckCircle size={14} className="text-emerald-500 shrink-0 mt-0.5"/>
-              <span>Verificar ausencia de apelmazamiento por condensación en tolvas metálicas cada amanecer.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle size={14} className="text-emerald-500 shrink-0 mt-0.5"/>
-              <span>Revisión olfativa y de color: ración de engorde con olor a cereal tostado libre de micotoxinas.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CheckCircle size={14} className="text-emerald-500 shrink-0 mt-0.5"/>
-              <span>En caso de lluvia continua, elevar platos de tolva a 15 cm sobre la cama de cascarilla de arroz.</span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Widget 3 */}
-        <div className="bg-gray-50 rounded-2xl border border-gray-200 shadow-sm p-5">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-widest">Instrucciones de Báscula Manual</h4>
-            <Scale size={14} className="text-gray-400" />
-          </div>
-          <p className="text-[11px] text-gray-600 leading-relaxed bg-white p-3 rounded-lg border border-gray-200 mb-3">
-            <strong className="text-[#0f2942]">Comprobación con Pesa Patrón de 25 kg:</strong><br/> Ajustar el nonio de la barra graduada si difiere más de 200 gramos respecto a la lectura nominal.
-          </p>
-          <div className="flex justify-between items-center text-xs">
-            <span className="text-gray-500">Próxima calibración física:</span>
-            <span className="font-bold text-[#0f2942]">01/Nov/2026</span>
-          </div>
-        </div>
-
-      </div>
-
-    </div>
-  );
-}
-
-// ==========================================
-// COMPONENTE: NIDOS Y POSTURA (DOBLE FORMULARIO)
+// COMPONENTE: GESTIÓN DE NIDOS E INCUBACIÓN
 // ==========================================
 function EclosionAdministrativo() {
-  // --- ESTADOS PARA FORMULARIO 1: REGISTRO DE NIDOS ---
   const [lotesDisponibles, setLotesDisponibles] = useState([]);
   const [loteSeleccionado, setLoteSeleccionado] = useState('');
   const [codigoNido, setCodigoNido] = useState('NID-001');
   const [fechaInicioNido, setFechaInicioNido] = useState('2026-10-18');
-  const [estadoIncubacionNido, setEstadoIncubacionNido] = useState('en_curso'); // Valor por defecto válido por el CHECK constraint
-  const [fechaEclosionNido, setFechaEclosionNido] = useState(''); // Opcional
+  const [estadoIncubacionNido, setEstadoIncubacionNido] = useState('en_curso'); 
+  const [fechaEclosionNido, setFechaEclosionNido] = useState(''); 
   const [cantidadEclosionNido, setCantidadEclosionNido] = useState(12);
   const [obsNido, setObsNido] = useState('Caja nidal limpia.');
   const [loadingNido, setLoadingNido] = useState(false);
 
-  // --- ESTADOS PARA FORMULARIO 2: REGISTRO DE INCUBACIÓN ---
   const [nidosDisponibles, setNidosDisponibles] = useState([]);
   const [nidoSeleccionado, setNidoSeleccionado] = useState('');
   const [tipoEvento, setTipoEvento] = useState('Permanencia');
@@ -1250,11 +854,54 @@ function EclosionAdministrativo() {
   const [obsIncubacion, setObsIncubacion] = useState('Comportamiento normal en ronda.');
   const [loadingIncubacion, setLoadingIncubacion] = useState(false);
 
-  // 1. Cargamos los lotes y nidos al abrir la vista
+  const [riesgoIA, setRiesgoIA] = useState(null);
+  const [analizandoNido, setAnalizandoNido] = useState(false);
+  const [errorNidoIA, setErrorNidoIA] = useState('');
+
+  const analizarComportamientoConIA = async (e) => {
+    e.preventDefault();
+    if (!horasPeriodo) {
+      setErrorNidoIA("Por favor, ingresa las horas de permanencia primero.");
+      return;
+    }
+
+    setAnalizandoNido(true);
+    setErrorNidoIA('');
+    setRiesgoIA(null);
+
+    try {
+      const res = await fetchConTimeout(`${API_URL}/api/ia/analizar_nido`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nido_id: nidoSeleccionado,
+          horas_permanencia: parseFloat(horasPeriodo), 
+          tipo_evento: tipoEvento,
+          observaciones: obsIncubacion
+        })
+      }, 15000);
+      
+      const data = await res.json();
+      
+      if (data.success && data.analisis_ia) {
+        setRiesgoIA(data.analisis_ia);
+      } else {
+        setErrorNidoIA('Error: ' + (data.error || 'No se pudo evaluar el riesgo.'));
+      }
+    } catch (error) {
+      setErrorNidoIA(
+        error.name === 'AbortError'
+          ? 'La consulta tardó demasiado. Inténtalo de nuevo.'
+          : 'Error de conexión con el servidor IA.'
+      );
+    } finally {
+      setAnalizandoNido(false);
+    }
+  };
+
   useEffect(() => {
     const cargarDatosSelects = async () => {
       try {
-        // Cargar Lotes
         const resLotes = await fetch(`${API_URL}/api/lotes`);
         const dataLotes = await resLotes.json();
         if (dataLotes.success && dataLotes.lotes.length > 0) {
@@ -1262,7 +909,6 @@ function EclosionAdministrativo() {
           setLoteSeleccionado(dataLotes.lotes[0].id);
         }
 
-        // Cargar Nidos
         const resNidos = await fetch(`${API_URL}/api/nidos`);
         const dataNidos = await resNidos.json();
         if (dataNidos.success && dataNidos.nidos.length > 0) {
@@ -1276,7 +922,6 @@ function EclosionAdministrativo() {
     cargarDatosSelects();
   }, []);
 
-  // 2. Función para guardar el Nido (Paso 1)
   const handleGuardarNido = async (e) => {
     e.preventDefault();
     setLoadingNido(true);
@@ -1287,7 +932,7 @@ function EclosionAdministrativo() {
       fecha_inicio: fechaInicioNido,
       estado_incubacion: estadoIncubacionNido,
       fecha_eclosion: fechaEclosionNido ? fechaEclosionNido : null,
-      cantidad_eclosion: parseInt(cantidadEclosionNido),
+      cantidad_eclosion: parseInt(cantidadEclosionNido, 10),
       obs_eclocion: obsNido
     };
 
@@ -1297,33 +942,26 @@ function EclosionAdministrativo() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const data = await response.json();
 
       if (response.ok && data.success) {
         alert('¡Nido registrado y vinculado al lote exitosamente!');
-        setLoadingNido(false);
-        
         const resNidos = await fetch(`${API_URL}/api/nidos`);
         const dataNidos = await resNidos.json();
-        if (dataNidos.success) {
+        if (dataNidos.success && dataNidos.nidos.length > 0) {
           setNidosDisponibles(dataNidos.nidos);
           setNidoSeleccionado(dataNidos.nidos[0].id);
         }
       } else {
-        const mensajeError = typeof data.detail === 'string' 
-          ? data.detail 
-          : JSON.stringify(data.detail || 'Verifique los datos.');
-        alert(`Error al registrar nido: ${mensajeError}`);
-        setLoadingNido(false);
+        alert(`Error al registrar nido: ${data.detail || 'Verifique los datos.'}`);
       }
     } catch (error) {
       alert('No se pudo conectar con el servidor backend.');
+    } finally {
       setLoadingNido(false);
     }
   };
 
-  // 3. Función para guardar el Registro de Incubación / Control Diario (Paso 2)
   const handleGuardarIncubacion = async (e) => {
     e.preventDefault();
     setLoadingIncubacion(true);
@@ -1332,7 +970,8 @@ function EclosionAdministrativo() {
       nido_id: nidoSeleccionado,
       tipo_evento: tipoEvento,
       horas_periodo: parseFloat(horasPeriodo),
-      observaciones: obsIncubacion
+      observaciones: obsIncubacion,
+      riesgo_ia: riesgoIA ? riesgoIA.nivel_riesgo : null
     };
 
     try {
@@ -1341,51 +980,91 @@ function EclosionAdministrativo() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const data = await response.json();
 
       if (response.ok && data.success) {
         alert('¡Registro de incubación guardado con éxito!');
-        setLoadingIncubacion(false);
+        setRiesgoIA(null);
       } else {
-        const mensajeError = typeof data.detail === 'string' 
-          ? data.detail 
-          : JSON.stringify(data.detail || 'Verifique los datos.');
-        alert(`Error al guardar: ${mensajeError}`);
-        setLoadingIncubacion(false);
+        alert(`Error al guardar: ${data.detail || 'Verifique los datos.'}`);
       }
     } catch (error) {
       alert('No se pudo conectar con el servidor backend.');
+    } finally {
       setLoadingIncubacion(false);
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-12">
-      
-      {/* ========================================================= */}
-      {/* FORMULARIO 1: REGISTRO Y ALTA DE NIDOS (Arriba)           */}
-      {/* ========================================================= */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 lg:p-8">
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
-          <div>
-            <h3 className="text-lg font-black text-[#0f2942]">Paso 1: Alta y Registro de Nidos</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Creación de la caja nidal física asociada a un lote.</p>
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row justify-between md:items-center gap-3 bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-200">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Gestión de Nidos e Incubación</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+            Alta de cajas nidales y control diario de permanencia/abandono con evaluación de riesgo IA.
+          </p>
+        </div>
+        <span className="bg-emerald-50 text-[#0b4628] text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-200 flex items-center gap-2 w-fit shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          BD Sincronizada
+        </span>
+      </div>
+
+      {/* TARJETAS KPI: grid-cols-1 sm:grid-cols-3 gap-4 */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-gray-200">
+          <div className="flex justify-between items-center mb-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Nidos Activos</span>
+            <span className="text-[10px] font-bold text-[#0b4628] bg-emerald-50 px-2 py-0.5 rounded-full">Activo</span>
           </div>
-          <span className="bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-            Módulo Nidos
-          </span>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">{nidosDisponibles.length}</span>
+            <span className="text-xs font-bold text-gray-400">unidades</span>
+          </div>
         </div>
 
-        <form onSubmit={handleGuardarNido} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-gray-200">
+          <div className="flex justify-between items-center mb-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Lotes Vinculados</span>
+            <span className="text-[10px] font-bold text-[#0b4628] bg-emerald-50 px-2 py-0.5 rounded-full">Parvadas</span>
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl sm:text-3xl font-black text-slate-900">{lotesDisponibles.length}</span>
+            <span className="text-xs font-bold text-gray-400">lotes</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-gray-200">
+          <div className="flex justify-between items-center mb-1.5">
+            <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">Ciclo Actual</span>
+            <span className="text-[10px] font-bold text-[#0b4628] bg-emerald-50 px-2 py-0.5 rounded-full">2026</span>
+          </div>
+          <span className="text-2xl sm:text-3xl font-black text-[#0b4628]">En Curso</span>
+        </div>
+      </div>
+
+      {/* PASO 1 Y PASO 2: grid-cols-1 xl:grid-cols-2 gap-6 */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#0b4628]" />
+          
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Lote / Parvada Asociada *</label>
+              <h3 className="text-base sm:text-lg font-black text-slate-900">Paso 1: Alta y Registro de Nidos</h3>
+              <p className="text-xs text-gray-400 mt-0.5">Caja nidal física asociada a un lote.</p>
+            </div>
+            <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-3 py-1 rounded-full border border-emerald-200">
+              MÓDULO NIDOS
+            </span>
+          </div>
+
+          <form onSubmit={handleGuardarNido} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Lote / Parvada Asociada *</label>
               <select 
                 value={loteSeleccionado}
                 onChange={(e) => setLoteSeleccionado(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
               >
                 {lotesDisponibles.map((lote) => (
                   <option key={lote.id} value={lote.id}>
@@ -1394,109 +1073,100 @@ function EclosionAdministrativo() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Código / ID del Nido *</label>
-              <input 
-                type="text" 
-                value={codigoNido}
-                onChange={(e) => setCodigoNido(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Fecha de Inicio *</label>
-              <input 
-                type="date" 
-                value={fechaInicioNido}
-                onChange={(e) => setFechaInicioNido(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Estado de Incubación *</label>
-              <select 
-                value={estadoIncubacionNido}
-                onChange={(e) => setEstadoIncubacionNido(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
-              >
-                <option value="en_curso">En Curso (Activa)</option>
-                <option value="finalizado">Finalizado</option>
-                <option value="abandonado">Abandonado</option>
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Código / ID del Nido *</label>
+                <input 
+                  type="text" 
+                  value={codigoNido}
+                  onChange={(e) => setCodigoNido(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Fecha de Inicio *</label>
+                <input 
+                  type="date" 
+                  value={fechaInicioNido}
+                  onChange={(e) => setFechaInicioNido(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Estado de Incubación *</label>
+                <select 
+                  value={estadoIncubacionNido}
+                  onChange={(e) => setEstadoIncubacionNido(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  <option value="en_curso">En Curso (Activa)</option>
+                  <option value="eclosionado">Eclosionado</option>
+                  <option value="suspendido">Suspendido</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Fecha de Eclosión</label>
+                <input 
+                  type="date" 
+                  value={fechaEclosionNido}
+                  onChange={(e) => setFechaEclosionNido(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
             </div>
+
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Fecha de Eclosión (Opcional)</label>
-              <input 
-                type="date" 
-                value={fechaEclosionNido}
-                onChange={(e) => setFechaEclosionNido(e.target.value)}
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Cantidad Eclosión / Huevos *</label>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Cantidad Eclosión / Huevos *</label>
               <input 
                 type="number" 
                 value={cantidadEclosionNido}
                 onChange={(e) => setCantidadEclosionNido(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Observaciones del Nido *</label>
-            <input 
-              type="text" 
-              value={obsNido}
-              onChange={(e) => setObsNido(e.target.value)}
-              className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
-            />
-          </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Observaciones del Nido *</label>
+              <textarea 
+                value={obsNido}
+                onChange={(e) => setObsNido(e.target.value)}
+                className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 resize-none h-24"
+              />
+            </div>
 
-          <div className="flex justify-end pt-3">
-            <button 
-              type="submit" 
-              disabled={loadingNido}
-              className="bg-[#0b5c36] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-[#084729] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {loadingNido ? 'Registrando Nido...' : 'Guardar y Dar de Alta Nido'}
-            </button>
-          </div>
-        </form>
-      </div>
-
-
-      {/* ========================================================= */}
-      {/* FORMULARIO 2: REGISTRO DE INCUBACIÓN (Abajo)              */}
-      {/* ========================================================= */}
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 lg:p-8">
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
-          <div>
-            <h3 className="text-lg font-black text-[#0f2942]">Paso 2: Registro de Incubación (Control Diario)</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Seguimiento de horas de permanencia y eventos sobre el nido creado.</p>
-          </div>
-          <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-            Control Operativo
-          </span>
+            <div className="pt-2 flex justify-end">
+              <button 
+                type="submit" 
+                disabled={loadingNido}
+                className="w-full sm:w-auto bg-[#0b4628] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors cursor-pointer"
+              >
+                {loadingNido ? 'Guardando Nido...' : 'Guardar y Dar de Alta Nido'}
+              </button>
+            </div>
+          </form>
         </div>
 
-        <form onSubmit={handleGuardarIncubacion} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#0b4628]" />
+
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Seleccionar Nido *</label>
+              <h3 className="text-base sm:text-lg font-black text-slate-900">Paso 2: Registro de Incubación</h3>
+              <p className="text-xs text-gray-400 mt-0.5">Seguimiento diario sobre el nido seleccionado.</p>
+            </div>
+            <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-3 py-1 rounded-full border border-emerald-200">
+              CONTROL DIARIO
+            </span>
+          </div>
+
+          <form onSubmit={handleGuardarIncubacion} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Seleccionar Nido *</label>
               <select 
                 value={nidoSeleccionado}
                 onChange={(e) => setNidoSeleccionado(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
               >
                 {nidosDisponibles.map((nido) => (
                   <option key={nido.id} value={nido.id}>
@@ -1505,60 +1175,974 @@ function EclosionAdministrativo() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Tipo de Evento *</label>
-              <select 
-                value={tipoEvento}
-                onChange={(e) => setTipoEvento(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white cursor-pointer"
-              >
-                <option value="permanencia">Permanencia</option>
-                <option value="abandono">Abandono</option>
-              </select>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Tipo de Evento *</label>
+                <select 
+                  value={tipoEvento}
+                  onChange={(e) => setTipoEvento(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  <option value="Permanencia">Permanencia</option>
+                  <option value="Abandono">Abandono</option>
+                  <option value="Inspeccion">Inspección</option>
+                  <option value="Rotacion">Rotación</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Horas de Permanencia *</label>
+                <input 
+                  type="number" 
+                  step="0.5"
+                  value={horasPeriodo}
+                  onChange={(e) => setHorasPeriodo(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
             </div>
+
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Horas de Permanencia *</label>
-              <input 
-                type="number" 
-                step="0.1"
-                value={horasPeriodo}
-                onChange={(e) => setHorasPeriodo(e.target.value)}
-                required
-                className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Observaciones de Campo *</label>
+              <textarea 
+                value={obsIncubacion}
+                onChange={(e) => setObsIncubacion(e.target.value)}
+                className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 resize-none h-24"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1.5">Observaciones de Campo *</label>
-            <input 
-              type="text" 
-              value={obsIncubacion}
-              onChange={(e) => setObsIncubacion(e.target.value)}
-              required
-              className="w-full border border-gray-200 p-2.5 rounded-lg text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-white" 
-            />
-          </div>
+            <div className="pt-3 border-t border-gray-100">
+              <button 
+                type="button"
+                onClick={analizarComportamientoConIA}
+                disabled={analizandoNido}
+                className="w-full bg-emerald-50 text-[#0b4628] border border-[#0b4628]/30 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold hover:bg-emerald-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {analizandoNido ? 'Evaluando riesgo IA...' : '🤖 Evaluar Riesgo de Abandono (IA)'}
+              </button>
 
-          <div className="flex justify-end pt-3">
-            <button 
-              type="submit" 
-              disabled={loadingIncubacion}
-              className="bg-[#0b5c36] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:bg-[#084729] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {loadingIncubacion ? 'Guardando Registro...' : 'Guardar Registro de Incubación'}
-            </button>
-          </div>
-        </form>
+              {analizandoNido && (
+                <div className="mt-2.5 flex items-center gap-2 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs text-[#0b4628] font-medium animate-pulse">
+                  <span className="w-2 h-2 rounded-full bg-[#0b4628] shrink-0" />
+                  <span className="truncate">Consultando tarea asíncrona de incubación...</span>
+                </div>
+              )}
+
+              {errorNidoIA && (
+                <div className="mt-3 bg-red-50 border border-red-200 text-red-700 px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2">
+                  <span>⚠️</span>
+                  <p>{errorNidoIA}</p>
+                </div>
+              )}
+
+              {riesgoIA && (
+                <div className={`mt-3 p-4 rounded-xl border ${
+                    riesgoIA.nivel_riesgo === 'Alto' ? 'bg-red-50 border-red-200 text-red-800' : 
+                    riesgoIA.nivel_riesgo === 'Medio' ? 'bg-amber-50 border-amber-200 text-amber-800' : 
+                    'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  }`}>
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                    <strong className="text-xs sm:text-sm">Análisis Biológico</strong>
+                    <span className="px-3 py-0.5 bg-white rounded-full text-xs font-bold border">
+                      Riesgo: {riesgoIA.nivel_riesgo}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-1 leading-relaxed">{riesgoIA.analisis}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button 
+                type="submit" 
+                disabled={loadingIncubacion}
+                className="w-full sm:w-auto bg-[#0b4628] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors cursor-pointer"
+              >
+                {loadingIncubacion ? 'Guardando Registro...' : 'Guardar Registro de Incubación'}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-
     </div>
   );
 }
 
 // ==========================================
-// COMPONENTE: PANTALLA DE LOGIN Y REGISTRO (CONECTADO AL BACKEND)
+// COMPONENTE: CONTROL SANITARIO
+// ==========================================
+function SanidadAdministrativo() {
+  const [lotesDisponibles, setLotesDisponibles] = useState([]);
+  const [listaVacunaciones, setListaVacunaciones] = useState([]);
+  const [listaEvidencias, setListaEvidencias] = useState([]);
+  
+  const [fechaInspeccion, setFechaInspeccion] = useState('2026-10-24');
+  const [tipoEvento, setTipoEvento] = useState('Vacunación Preventiva / Inmunización');
+  const [loteIdSeleccionado, setLoteIdSeleccionado] = useState('');
+  const [avesTratadas, setAvesTratadas] = useState('1');
+  const [signosObservados, setSignosObservados] = useState('');
+  const [tratamientoInsumo, setTratamientoInsumo] = useState('');
+  const [responsable, setResponsable] = useState('Dr. Carlos Mendoza (Médico Veterinario)');
+  const [loadingSanitario, setLoadingSanitario] = useState(false);
+
+  const [loteFotoSeleccionado, setLoteFotoSeleccionado] = useState('');
+  const [nombreFoto, setNombreFoto] = useState('');
+  const [archivoEvidencia, setArchivoEvidencia] = useState(null);
+  const [nombreArchivoVisual, setNombreArchivoVisual] = useState('Ningún archivo seleccionado');
+  const [loadingFoto, setLoadingFoto] = useState(false);
+  const [fotoSeleccionadaZoom, setFotoSeleccionadaZoom] = useState(null);
+
+  const [diagnosticoIA, setDiagnosticoIA] = useState(null); 
+  const [confianzaIA, setConfianzaIA] = useState(null); 
+  const [analizandoIA, setAnalizandoIA] = useState(false);
+  const [errorIA, setErrorIA] = useState('');
+
+  const analizarEvidenciaConIA = async (e) => {
+    e.preventDefault();
+    if (!archivoEvidencia) {
+      setErrorIA("Por favor, selecciona una fotografía primero.");
+      return;
+    }
+
+    setAnalizandoIA(true);
+    setErrorIA(''); 
+    setDiagnosticoIA(null);
+    setConfianzaIA(null);
+
+    const formData = new FormData();
+    formData.append('imagen', archivoEvidencia);
+
+    try {
+      const res = await fetchConTimeout(`${API_URL}/api/ia/analizar_imagen_sanidad`, {
+        method: 'POST',
+        body: formData,
+      }, 20000);
+      const data = await res.json();
+      
+      if (data.success && data.datos_ia) {
+        setDiagnosticoIA(data.datos_ia.diagnostico_ia);
+        setConfianzaIA(data.datos_ia.confianza_ia);
+      } else {
+        setErrorIA(data.error || 'No se pudo analizar la imagen.');
+      }
+    } catch (error) {
+      setErrorIA(
+        error.name === 'AbortError'
+          ? 'El análisis tardó demasiado. Inténtalo de nuevo.'
+          : 'El servidor está desconectado o no responde.'
+      );
+    } finally {
+      setAnalizandoIA(false);
+    }
+  };
+
+  const cargarDatosSanitarios = async () => {
+    try {
+      const resLotes = await fetch(`${API_URL}/api/lotes`);
+      const dataLotes = await resLotes.json();
+      if (dataLotes.success && dataLotes.lotes.length > 0) {
+        setLotesDisponibles(dataLotes.lotes);
+        setLoteIdSeleccionado((prev) => prev || dataLotes.lotes[0].id);
+        setLoteFotoSeleccionado((prev) => prev || dataLotes.lotes[0].id);
+      }
+
+      const resVacunaciones = await fetch(`${API_URL}/api/vacunaciones`);
+      const dataVacunaciones = await resVacunaciones.json();
+      if (dataVacunaciones.success) setListaVacunaciones(dataVacunaciones.vacunaciones);
+
+      const resEvidencias = await fetch(`${API_URL}/api/evidencias-sanitarias`);
+      const dataEvidencias = await resEvidencias.json();
+      if (dataEvidencias.success) setListaEvidencias(dataEvidencias.evidencias);
+    } catch (error) {
+      console.error('Error al cargar datos sanitarios:', error);
+    }
+  };
+
+  useEffect(() => {
+    cargarDatosSanitarios();
+  }, []);
+
+  const handleGuardarSanitario = async (e) => {
+    e.preventDefault();
+    setLoadingSanitario(true);
+
+    const payload = {
+      lote_id: loteIdSeleccionado,
+      fecha: fechaInspeccion,
+      tipo_vacuna: tipoEvento,
+      aves_tratadas: parseInt(avesTratadas, 10) || 1,
+      observaciones: `Signos: ${signosObservados} | Tratamiento: ${tratamientoInsumo} | Resp: ${responsable}`,
+    };
+
+    try {
+      const response = await fetch(`${API_URL}/api/vacunaciones`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+
+      if (response.ok && (data.success || response.status === 200)) {
+        alert('¡Registro clínico guardado correctamente en la base de datos!');
+        setSignosObservados('');
+        setTratamientoInsumo('');
+        cargarDatosSanitarios(); 
+      } else {
+        alert(`Error al guardar: ${data.detail || 'Verifique los datos.'}`);
+      }
+    } catch (error) {
+      alert('No se pudo conectar con el servidor backend.');
+    } finally {
+      setLoadingSanitario(false);
+    }
+  };
+
+  const handleGuardarFotografia = async () => {
+    if (!archivoEvidencia) {
+      alert('Por favor selecciona o arrastra una fotografía primero.');
+      return;
+    }
+    if (!loteFotoSeleccionado) {
+      alert('Por favor selecciona un lote asociado para la fotografía.');
+      return;
+    }
+
+    setLoadingFoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("evento_id", loteFotoSeleccionado);
+      formData.append("descripcion", nombreFoto || `Evidencia - ${archivoEvidencia.name}`);
+      formData.append("file", archivoEvidencia);
+
+      if (diagnosticoIA) {
+        formData.append('diagnostico_ia', JSON.stringify(diagnosticoIA));
+        formData.append('confianza_ia', confianzaIA);
+      }
+
+      const response = await fetch(`${API_URL}/api/evidencias-sanitarias`, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        alert('¡Fotografía guardada con éxito en la base de datos!');
+        setArchivoEvidencia(null);
+        setNombreArchivoVisual('Ningún archivo seleccionado');
+        setNombreFoto('');
+        setDiagnosticoIA(null);
+        setConfianzaIA(null);
+        cargarDatosSanitarios();
+      } else {
+        alert('Error al guardar la fotografía.');
+      }
+    } catch (error) {
+      alert('No se pudo conectar con el servidor para subir la foto.');
+    } finally {
+      setLoadingFoto(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-xs">
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5 tracking-tight">
+          <span className="p-2 rounded-xl bg-emerald-50 text-[#0b4628]">
+            <Stethoscope size={22} />
+          </span>
+          <span>Control Sanitario y Vacunación</span>
+        </h2>
+        <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
+          Registro de tratamientos clínicos, inmunizaciones, evidencias fotográficas y diagnóstico visual IA.
+        </p>
+      </div>
+
+      {/* grid-cols-1 lg:grid-cols-3 gap-6 */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-2 bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
+            <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+              <FileText className="text-[#0b4628]" size={18}/> Nuevo Registro Sanitario
+            </h3>
+            <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-[#0b4628] px-2.5 py-1 rounded-full border border-emerald-200">
+              Ficha Clínica
+            </span>
+          </div>
+
+          <form onSubmit={handleGuardarSanitario} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Fecha de Inspección *</label>
+                <input 
+                  type="date" 
+                  value={fechaInspeccion} 
+                  onChange={(e) => setFechaInspeccion(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Tipo de Evento Sanitario *</label>
+                <select 
+                  value={tipoEvento}
+                  onChange={(e) => setTipoEvento(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  <option value="Vacunación Preventiva / Inmunización">Vacunación Preventiva / Inmunización</option>
+                  <option value="Tratamiento Clínico">Tratamiento Clínico</option>
+                  <option value="Revisión Podal / Rutina">Revisión Podal / Rutina</option>
+                  <option value="Desparasitación">Desparasitación</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Lote Asignado *</label>
+                <select 
+                  value={loteIdSeleccionado}
+                  onChange={(e) => setLoteIdSeleccionado(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  {lotesDisponibles.map((lote) => (
+                    <option key={lote.id} value={lote.id}>
+                      {lote.codigo_nombre} - ({lote.etapa})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Aves Tratadas / Insp.</label>
+                <input 
+                  type="number" 
+                  value={avesTratadas} 
+                  onChange={(e) => setAvesTratadas(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Signos Observados</label>
+              <textarea 
+                value={signosObservados}
+                onChange={(e) => setSignosObservados(e.target.value)}
+                className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 resize-none min-h-[84px]" 
+                placeholder="Describir detalles clínicos observados..."
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Tratamiento / Insumo Aplicado</label>
+                <input 
+                  type="text" 
+                  value={tratamientoInsumo}
+                  onChange={(e) => setTratamientoInsumo(e.target.value)}
+                  placeholder="Ej. Vacuna o tratamiento indicado" 
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Profesional / Responsable</label>
+                <input 
+                  type="text" 
+                  value={responsable}
+                  onChange={(e) => setResponsable(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-gray-100">
+              <button
+                type="submit"
+                disabled={loadingSanitario}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#0b4628] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors cursor-pointer"
+              >
+                <Plus size={16} /> {loadingSanitario ? 'Guardando...' : 'Guardar Registro en Ficha'}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* PANEL LATERAL: EVIDENCIA FOTOGRÁFICA (lg:col-span-1) */}
+        <div className="lg:col-span-1 bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="mb-4">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <ImageIcon className="text-[#0b4628]" size={18}/> Evidencia Fotográfica
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Sube una foto del lote para análisis visual previo con IA.
+              </p>
+            </div>
+
+            <div className="space-y-3 mb-3">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-600 mb-1">Asociar a Lote *</label>
+                <select 
+                  value={loteFotoSeleccionado}
+                  onChange={(e) => setLoteFotoSeleccionado(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer font-semibold"
+                >
+                  {lotesDisponibles.map((lote) => (
+                    <option key={lote.id} value={lote.id}>
+                      {lote.codigo_nombre} - ({lote.etapa})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-600 mb-1">Título de la Imagen *</label>
+                <input 
+                  type="text" 
+                  value={nombreFoto}
+                  onChange={(e) => setNombreFoto(e.target.value)}
+                  placeholder="Ej. Inspección de lote" 
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-xs outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50"
+                />
+              </div>
+            </div>
+
+            <input 
+              type="file" 
+              id="input-foto-sanitaria" 
+              className="hidden" 
+              accept="image/png, image/jpeg"
+              onChange={(e) => {
+                if(e.target.files[0]) {
+                  setArchivoEvidencia(e.target.files[0]);
+                  setNombreArchivoVisual(e.target.files[0].name);
+                }
+              }}
+            />
+
+            <label 
+              htmlFor="input-foto-sanitaria"
+              className="border-2 border-dashed border-gray-300 rounded-xl bg-gray-50 p-4 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-gray-100 transition-colors mb-3"
+            >
+              <div className="bg-emerald-50 p-2 rounded-full mb-1">
+                <UploadCloud size={18} className="text-[#0b4628]" />
+              </div>
+              <p className="text-xs font-bold text-slate-900">Examinar archivo</p>
+              <p className="text-[10px] text-[#0b4628] font-bold mt-1 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200 max-w-full truncate">
+                {nombreArchivoVisual}
+              </p>
+            </label>
+
+            <div className="mb-3">
+              <button 
+                type="button"
+                onClick={analizarEvidenciaConIA}
+                disabled={analizandoIA}
+                className="w-full bg-emerald-50 text-[#0b4628] border border-[#0b4628]/30 px-4 py-2.5 rounded-xl text-xs font-bold hover:bg-emerald-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {analizandoIA ? 'Analizando imagen...' : '🤖 Diagnóstico IA previo'}
+              </button>
+
+              {analizandoIA && (
+                <div className="mt-2.5 flex items-center gap-2 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs text-[#0b4628] font-medium animate-pulse">
+                  <span className="w-2 h-2 rounded-full bg-[#0b4628] shrink-0" />
+                  <span className="truncate">Ejecutando análisis visual IA...</span>
+                </div>
+              )}
+
+              {errorIA && (
+                <div className="mt-2.5 bg-red-50 border border-red-200 text-red-700 px-3 py-2 rounded-xl text-xs">
+                  ⚠️ {errorIA}
+                </div>
+              )}
+            </div>
+
+            {diagnosticoIA && (
+              <div className="mb-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs space-y-2">
+                <div className="flex flex-wrap justify-between items-center gap-1">
+                  <strong className="text-slate-900">📋 Diagnóstico</strong>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold text-white ${
+                    diagnosticoIA.nivel_gravedad === 'Alto' ? 'bg-red-500' :
+                    diagnosticoIA.nivel_gravedad === 'Medio' ? 'bg-amber-500' : 'bg-[#0b4628]'
+                  }`}>
+                    {diagnosticoIA.nivel_gravedad}
+                  </span>
+                </div>
+                <p className="text-gray-800"><strong>Observación:</strong> {diagnosticoIA.observaciones}</p>
+                {Array.isArray(diagnosticoIA.sintomas_detectados) && (
+                  <ul className="list-disc pl-4 text-gray-700 space-y-0.5">
+                    {diagnosticoIA.sintomas_detectados.map((s, idx) => <li key={idx}>{s}</li>)}
+                  </ul>
+                )}
+                <div className="pt-2 border-t border-emerald-200 text-right text-[#0b4628] font-bold">
+                  Confianza: {confianzaIA}%
+                </div>
+              </div>
+            )}
+
+            <button 
+              type="button"
+              onClick={handleGuardarFotografia}
+              disabled={loadingFoto}
+              className="w-full bg-[#0b4628] hover:bg-[#083820] text-white text-xs font-bold py-3 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 mb-4 cursor-pointer"
+            >
+              <UploadCloud size={15} /> {loadingFoto ? 'Guardando...' : 'Guardar Fotografía'}
+            </button>
+
+            <div className="border-t border-gray-100 pt-3">
+              <p className="text-xs font-bold text-slate-900 mb-2 flex items-center gap-1.5">
+                <ImageIcon size={14} className="text-[#0b4628]"/> Galería ({listaEvidencias.length})
+              </p>
+              {listaEvidencias.length === 0 ? (
+                <p className="text-[11px] text-gray-400 italic">No hay fotos guardadas todavía.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 max-h-36 overflow-y-auto pr-1">
+                  {listaEvidencias.map((ev) => {
+                    const imageUrl = `${API_URL}${ev.url_archivo}`;
+                    return (
+                      <div 
+                        key={ev.id} 
+                        onClick={() => setFotoSeleccionadaZoom(imageUrl)}
+                        className="rounded-xl overflow-hidden border border-gray-200 cursor-pointer hover:opacity-85 aspect-square bg-gray-100"
+                      >
+                        <img src={imageUrl} alt="Evidencia" className="w-full h-full object-cover" />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-gray-50 border border-gray-200 p-3 rounded-xl flex items-start gap-2 mt-4">
+            <Info size={14} className="text-[#0b4628] mt-0.5 shrink-0" />
+            <p className="text-[10px] text-gray-600 leading-relaxed">
+              Resultado orientativo. No reemplaza la evaluación veterinaria.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {fotoSeleccionadaZoom && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 p-4 flex items-center justify-center">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-4 shadow-2xl flex flex-col items-center">
+            <button 
+              type="button"
+              onClick={() => setFotoSeleccionadaZoom(null)}
+              className="self-end mb-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer"
+            >
+              ✕ Cerrar
+            </button>
+            <img src={fotoSeleccionadaZoom} alt="Evidencia Ampliada" className="max-h-[65vh] object-contain w-full rounded-xl" />
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-gray-100">
+          <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+            <List size={19} className="text-[#0b4628]"/> Historial de Tratamientos y Vacunación
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="bg-gray-50 border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-500 font-bold">
+                <th className="p-4 pl-6">Fecha</th>
+                <th className="p-4">Lote</th>
+                <th className="p-4">Evento</th>
+                <th className="p-4 pr-6">Observaciones</th>
+              </tr>
+            </thead>
+            <tbody className="text-xs sm:text-sm text-gray-700">
+              {listaVacunaciones.length === 0 ? (
+                <tr>
+                  <td colSpan="4" className="p-6 text-center text-gray-400">No hay registros sanitarios todavía.</td>
+                </tr>
+              ) : (
+                listaVacunaciones.map((item) => (
+                  <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50">
+                    <td className="p-4 pl-6 font-bold text-slate-900 whitespace-nowrap">{item.fecha}</td>
+                    <td className="p-4 font-bold text-slate-900">{item.lote_nombre || 'Lote Asignado'}</td>
+                    <td className="p-4">
+                      <span className="bg-emerald-50 text-[#0b4628] font-bold px-2.5 py-1 rounded-lg text-xs border border-emerald-200">
+                        {item.tipo_vacuna}
+                      </span>
+                    </td>
+                    <td className="p-4 pr-6 text-xs text-gray-600">{item.observaciones}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// COMPONENTE: CONTROL NUTRICIONAL
+// ==========================================
+function NutricionAdministrativo() {
+  const [lotesDisponibles, setLotesDisponibles] = useState([]);
+  const [listaNutricion, setListaNutricion] = useState([]);
+  const [fechaSuministro, setFechaSuministro] = useState('2026-10-24');
+  const [turnoReparto, setTurnoReparto] = useState('Mañana (07:00 - 09:00)');
+  const [loteIdSeleccionado, setLoteIdSeleccionado] = useState('');
+  const [etapaZootecnica, setEtapaZootecnica] = useState('Engorde');
+  const [tipoAlimento, setTipoAlimento] = useState('Ración Engorde Grano Partido 16% PB');
+  const [cantidadPesada, setCantidadPesada] = useState('');
+  const [operario, setOperario] = useState('Carlos Mendoza');
+  const [observaciones, setObservaciones] = useState('');
+  const [loadingNutricion, setLoadingNutricion] = useState(false);
+
+  const [recomendacionIA, setRecomendacionIA] = useState(null);
+  const [analizandoNutricion, setAnalizandoNutricion] = useState(false);
+  const [errorNutricionIA, setErrorNutricionIA] = useState('');
+
+  const cargarDatosNutricion = async () => {
+    try {
+      const resLotes = await fetch(`${API_URL}/api/lotes`);
+      const dataLotes = await resLotes.json();
+      if (dataLotes.success && dataLotes.lotes.length > 0) {
+        setLotesDisponibles(dataLotes.lotes);
+        setLoteIdSeleccionado((prev) => prev || dataLotes.lotes[0].id);
+      }
+
+      const resNutricion = await fetch(`${API_URL}/api/registros-nutricion`);
+      const dataNutricion = await resNutricion.json();
+      if (dataNutricion.success) setListaNutricion(dataNutricion.registros);
+    } catch (error) {
+      console.error('Error al cargar datos de nutrición:', error);
+    }
+  };
+
+  useEffect(() => {
+    cargarDatosNutricion();
+  }, []);
+
+  const obtenerRecomendacionIA = async (e) => {
+    e.preventDefault();
+    if (!cantidadPesada || !etapaZootecnica || !tipoAlimento) {
+      setErrorNutricionIA("Ingresa la etapa, tipo de alimento y cantidad en kg primero.");
+      return;
+    }
+
+    setAnalizandoNutricion(true);
+    setErrorNutricionIA('');
+    setRecomendacionIA(null);
+
+    try {
+      const res = await fetchConTimeout(`${API_URL}/api/ia/analizar_nutricion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lote_id: loteIdSeleccionado,
+          etapa: etapaZootecnica,
+          tipo_alimento: tipoAlimento,
+          cantidad_kg: parseFloat(cantidadPesada),
+          observaciones: observaciones || "Sin observaciones"
+        })
+      }, 15000);
+      
+      const data = await res.json();
+      if (data.success && data.analisis_ia) {
+        setRecomendacionIA(data.analisis_ia);
+      } else {
+        setErrorNutricionIA('Error: ' + (data.error || 'No se pudo generar la recomendación.'));
+      }
+    } catch (error) {
+      setErrorNutricionIA(
+        error.name === 'AbortError'
+          ? 'La consulta tardó demasiado. Inténtalo de nuevo.'
+          : 'Error de conexión con el servidor IA.'
+      );
+    } finally {
+      setAnalizandoNutricion(false);
+    }
+  };
+
+  const handleGuardarNutricion = async (e) => {
+    e.preventDefault();
+    if (!cantidadPesada) {
+      alert('Por favor ingresa la cantidad pesada en balanza.');
+      return;
+    }
+    
+    setLoadingNutricion(true);
+
+    const payload = {
+      lote_id: loteIdSeleccionado,
+      fecha: fechaSuministro,
+      cantidad_alimento: parseFloat(cantidadPesada),
+      unidad: "kg",
+      tipo_alimento: tipoAlimento,
+      etapa_alimentacion: etapaZootecnica,
+      observaciones: `Turno: ${turnoReparto} | Resp: ${operario} | Obs: ${observaciones}`,
+      racion_diaria_kg: recomendacionIA ? parseFloat(recomendacionIA.racion_diaria_kg) : null,
+      proteina_porcentaje: recomendacionIA ? parseFloat(recomendacionIA.proteina_porcentaje) : null,
+      energia_kcal: recomendacionIA ? parseFloat(recomendacionIA.energia_kcal) : null,
+      estado_balance: recomendacionIA ? recomendacionIA.estado_balance : null,
+      observacion_ia: recomendacionIA ? recomendacionIA.observacion_ia : null
+    };
+
+    try {
+      const response = await fetch(`${API_URL}/api/registros-nutricion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+
+      if (response.ok && (data.success || response.status === 200)) {
+        alert('¡Registro de alimentación y análisis guardados correctamente!');
+        setCantidadPesada('');
+        setObservaciones('');
+        setRecomendacionIA(null);
+        cargarDatosNutricion(); 
+      } else {
+        alert(`Error al guardar: ${data.detail || 'Verifique los datos.'}`);
+      }
+    } catch (error) {
+      alert('No se pudo conectar con el servidor backend.');
+    } finally {
+      setLoadingNutricion(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-xs">
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          Control Nutricional y Alimentación
+        </h2>
+        <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
+          Registro de raciones suministradas, consulta de balance nutricional por etapa con IA e historial.
+        </p>
+      </div>
+
+      {/* grid-cols-1 lg:grid-cols-3 gap-6 */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-2 bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6">
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-5 pb-4 border-b border-gray-100">
+            <h3 className="text-base sm:text-lg font-black text-slate-900">
+              Formulario de Registro de Alimentación
+            </h3>
+            <span className="bg-emerald-50 text-[#0b4628] text-[10px] font-bold px-3 py-1 rounded-full border border-emerald-200">
+              Control en Galpón
+            </span>
+          </div>
+
+          <form onSubmit={handleGuardarNutricion} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Fecha de Suministro *</label>
+                <input 
+                  type="date" 
+                  value={fechaSuministro} 
+                  onChange={(e) => setFechaSuministro(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Turno de Reparto *</label>
+                <select 
+                  value={turnoReparto}
+                  onChange={(e) => setTurnoReparto(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  <option value="Mañana (07:00 - 09:00)">Mañana (07:00 - 09:00)</option>
+                  <option value="Tarde (15:00 - 17:00)">Tarde (15:00 - 17:00)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Asignación de Lote *</label>
+                <select 
+                  value={loteIdSeleccionado}
+                  onChange={(e) => setLoteIdSeleccionado(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 cursor-pointer"
+                >
+                  {lotesDisponibles.map((lote) => (
+                    <option key={lote.id} value={lote.id}>
+                      {lote.codigo_nombre} - ({lote.etapa})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Etapa Zootécnica *</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {['Iniciación', 'Crecimiento', 'Engorde', 'Reproducción'].map((etapa) => (
+                    <button
+                      type="button"
+                      key={etapa}
+                      onClick={() => setEtapaZootecnica(etapa)}
+                      className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all cursor-pointer truncate ${
+                        etapaZootecnica === etapa 
+                          ? 'bg-[#0b4628] text-white border-[#0b4628]' 
+                          : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                      }`}
+                    >
+                      {etapa}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Tipo de Alimento / Fórmula *</label>
+              <input 
+                type="text" 
+                value={tipoAlimento}
+                onChange={(e) => setTipoAlimento(e.target.value)}
+                className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Cantidad Pesada (kg) *</label>
+                <div className="relative">
+                  <input 
+                    type="number" 
+                    step="0.01"
+                    value={cantidadPesada}
+                    onChange={(e) => setCantidadPesada(e.target.value)}
+                    placeholder="Ej. 520" 
+                    className="w-full border border-gray-200 p-2.5 pr-10 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                  />
+                  <span className="absolute right-3 top-2.5 text-xs font-bold text-gray-400">kg</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1.5">Operario Responsable</label>
+                <input 
+                  type="text" 
+                  value={operario} 
+                  onChange={(e) => setOperario(e.target.value)}
+                  className="w-full border border-gray-200 p-2.5 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-600 mb-1.5">Observaciones Nutricionales</label>
+              <textarea 
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50 resize-none min-h-[72px]" 
+                placeholder="Textura, apetencia, humedad..."
+              />
+            </div>
+
+            <div className="pt-3 border-t border-gray-100">
+              <button 
+                type="button"
+                onClick={obtenerRecomendacionIA}
+                disabled={analizandoNutricion}
+                className="w-full bg-emerald-50 text-[#0b4628] border border-[#0b4628]/30 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold hover:bg-emerald-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {analizandoNutricion ? 'Calculando recomendación IA...' : '🤖 Generar Recomendación Nutricional (IA)'}
+              </button>
+
+              {analizandoNutricion && (
+                <div className="mt-2.5 flex items-center gap-2 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-xs text-[#0b4628] font-medium animate-pulse">
+                  <span className="w-2 h-2 rounded-full bg-[#0b4628] shrink-0" />
+                  <span className="truncate">Procesando balance nutricional...</span>
+                </div>
+              )}
+
+              {errorNutricionIA && (
+                <div className="mt-3 bg-red-50 text-red-700 p-3 rounded-xl text-xs border border-red-200">
+                  ⚠️ {errorNutricionIA}
+                </div>
+              )}
+
+              {recomendacionIA && (
+                <div className={`mt-3 p-4 rounded-xl border ${
+                    recomendacionIA.estado_balance === 'Crítico' ? 'bg-red-50 border-red-200 text-red-800' : 
+                    recomendacionIA.estado_balance === 'Requiere Ajuste' ? 'bg-amber-50 border-amber-200 text-amber-800' : 
+                    'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  }`}>
+                  <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <strong className="text-xs sm:text-sm">⚖️ Balance Nutricional Calculado</strong>
+                    <span className="px-3 py-0.5 bg-white rounded-full text-xs font-bold border">
+                      {recomendacionIA.estado_balance}
+                    </span>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3 text-center">
+                    <div className="bg-white p-2.5 rounded-xl border border-black/5">
+                      <span className="block text-[10px] uppercase text-gray-500 font-bold">Ración</span>
+                      <strong className="text-base">{recomendacionIA.racion_diaria_kg} kg</strong>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-black/5">
+                      <span className="block text-[10px] uppercase text-gray-500 font-bold">Proteína</span>
+                      <strong className="text-base">{recomendacionIA.proteina_porcentaje}%</strong>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-xl border border-black/5">
+                      <span className="block text-[10px] uppercase text-gray-500 font-bold">Energía</span>
+                      <strong className="text-base">{recomendacionIA.energia_kcal}</strong>
+                    </div>
+                  </div>
+
+                  <p className="text-xs border-t pt-2.5 border-black/10 leading-relaxed">
+                    <strong>Recomendación:</strong> {recomendacionIA.observacion_ia}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => { setCantidadPesada(''); setObservaciones(''); setRecomendacionIA(null); }}
+                className="px-5 py-2.5 text-xs sm:text-sm font-bold text-gray-500 hover:text-gray-700 cursor-pointer"
+              >
+                Limpiar
+              </button>
+              <button
+                type="submit"
+                disabled={loadingNutricion}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#0b4628] text-white px-6 py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors cursor-pointer"
+              >
+                {loadingNutricion ? 'Guardando...' : 'Guardar Registro'}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* PANEL LATERAL: HISTORIAL RECIENTE (lg:col-span-1) */}
+        <div className="lg:col-span-1 bg-white rounded-2xl shadow-xs border border-gray-200 p-5 sm:p-6 flex flex-col">
+          <h3 className="text-base font-black text-slate-900 mb-1">Historial Reciente</h3>
+          <p className="text-xs text-gray-500 mb-4">Suministros registrados en PostgreSQL.</p>
+          
+          <div className="space-y-2.5 overflow-y-auto max-h-96 lg:max-h-[540px] pr-1">
+            {listaNutricion.length === 0 ? (
+              <p className="text-xs text-gray-400 text-center py-8">No hay registros todavía.</p>
+            ) : (
+              listaNutricion.map((item) => (
+                <div key={item.id} className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100/70 transition-colors">
+                  <div className="flex justify-between items-start gap-2 mb-1">
+                    <span className="text-xs font-bold text-slate-900 truncate">{item.lote_nombre || 'Lote General'}</span>
+                    <span className="text-xs font-black text-[#0b4628] bg-white px-2 py-0.5 rounded-lg border border-emerald-200 shrink-0">
+                      {item.cantidad_alimento} {item.unidad}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-600 font-medium truncate">{item.tipo_alimento}</p>
+                  <div className="flex justify-between items-center mt-2 pt-2 border-t border-gray-200/70 text-[10px] text-gray-400">
+                    <span>{item.fecha}</span>
+                    <span className="bg-emerald-50 text-[#0b4628] px-2 py-0.5 rounded-md font-bold">{item.etapa_alimentacion}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// COMPONENTE: LOGIN Y REGISTRO
 // ==========================================
 function AuthScreen({ onLogin }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -1574,179 +2158,171 @@ function AuthScreen({ onLogin }) {
     setErrorMsg('');
     setLoading(true);
 
-    const url = isLogin ? `${API_URL}/api/login` : `${API_URL}/api/registro`;
-    
+    const endpoint = isLogin ? "/api/login" : "/api/registro";
     const payload = isLogin 
       ? { correo, contrasena } 
       : { nombre_usuario: nombreUsuario, correo, contrasena, datos_contacto: datosContacto };
 
     try {
-      const response = await fetch(url, {
+      const response = await fetch(`${API_URL}${endpoint}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-
       const data = await response.json();
 
       if (response.ok && data.success) {
+        if (data.access_token) {
+          localStorage.setItem('agroduck_token', data.access_token);
+        }
+        
         if (!isLogin) {
           alert('¡Registro exitoso! Ahora inicie sesión.');
           setIsLogin(true);
-          setLoading(false);
         } else {
-          onLogin();
+          onLogin(data.usuario || null);
         }
       } else {
         setErrorMsg(data.detail || 'Ocurrió un error en la autenticación.');
-        setLoading(false);
       }
     } catch (error) {
       setErrorMsg('No se pudo conectar con el servidor backend (FastAPI). ¿Está encendido?');
+    } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row border border-gray-100">
+    <div className="min-h-screen bg-[#f4f6f5] flex items-center justify-center p-3 sm:p-6">
+      <div className="bg-white grid grid-cols-1 md:grid-cols-2 max-w-4xl w-full mx-auto rounded-3xl shadow-xl overflow-hidden border border-gray-200">
         
-        {/* Lado Izquierdo - Branding Institucional */}
-        <div className="bg-[#0b5c36] w-full md:w-5/12 p-10 text-white flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
-          
-          <div className="relative z-10">
-            <div className="bg-white/10 w-fit p-3 rounded-xl mb-6 backdrop-blur-sm border border-white/20">
-              <Building2 size={32} className="text-green-100" />
+        {/* BANNER VERDE COMPACTO EN MÓVIL */}
+        <div className="bg-[#0b4628] p-5 sm:p-8 md:p-10 text-white flex flex-col justify-between">
+          <div className="flex md:flex-col items-center md:items-start gap-3 md:gap-0">
+            <div className="bg-white/15 w-fit p-2.5 md:p-3 rounded-2xl md:mb-6 border border-white/20 shrink-0">
+              <Building2 size={24} className="text-emerald-100" />
             </div>
-            <h1 className="text-3xl font-black tracking-tight mb-2">AgroDuck OS</h1>
-            <p className="text-green-200 text-sm font-medium tracking-wide">GESTIÓN AVÍCOLA TRADICIONAL</p>
+            <div>
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight">AgroDuck OS</h1>
+              <p className="text-emerald-200 text-[11px] sm:text-xs md:text-sm font-medium tracking-wide uppercase">
+                Gestión Avícola de Patos
+              </p>
+            </div>
           </div>
           
-          <div className="relative z-10 mt-12 md:mt-0">
-            <div className="bg-black/20 p-4 rounded-xl border border-white/10 backdrop-blur-sm">
-              <div className="flex items-center gap-2 mb-2">
-                <ShieldCheck size={16} className="text-green-300" />
-                <p className="text-xs font-bold uppercase tracking-widest text-green-100">Acceso Restringido</p>
+          {/* OCULTO EN MÓVIL (hidden md:block) */}
+          <div className="hidden md:block mt-8">
+            <div className="bg-black/20 p-4 rounded-2xl border border-white/15">
+              <div className="flex items-center gap-2 mb-1.5">
+                <ShieldCheck size={16} className="text-emerald-300 shrink-0" />
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">Acceso Seguro</p>
               </div>
-              <p className="text-[11px] text-green-50/80 leading-relaxed">
-                Módulo de acceso seguro para personal autorizado. Conectado a la base de datos centralizada de la granja.
+              <p className="text-[11px] text-emerald-50/85 leading-relaxed">
+                Plataforma conectada a PostgreSQL y módulos asistidos por IA para control de granja.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Lado Derecho - Formulario Manual */}
-        <div className="w-full md:w-7/12 p-10 md:p-14">
-          <div className="mb-8">
-            <h2 className="text-2xl font-black text-[#0f2942]">
+        {/* FORMULARIO */}
+        <div className="p-6 sm:p-8 md:p-10">
+          <div className="mb-5">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">
               {isLogin ? 'Iniciar Sesión' : 'Crear Nueva Cuenta'}
             </h2>
-            <p className="text-sm text-gray-500 mt-2">
-              {isLogin ? 'Ingrese sus credenciales para acceder al sistema.' : 'Complete el formulario para registrar un nuevo operario.'}
+            <p className="text-xs sm:text-sm text-gray-500 mt-1">
+              {isLogin ? 'Ingrese sus credenciales para acceder al panel.' : 'Complete los datos para registrar un operario.'}
             </p>
           </div>
 
-          {/* Mensaje de Error si la conexión o credenciales fallan */}
           {errorMsg && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 font-medium flex items-center gap-2">
-              <AlertCircle size={16} />
+              <AlertCircle size={16} className="shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            
-            {/* Campo Nombre de Usuario (Solo en Registro - Mapeado a la tabla usuarios) */}
+          <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+              <div>
                 <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Nombre de Usuario</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><User size={16} className="text-gray-400"/></div>
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"><User size={16} className="text-gray-400"/></div>
                   <input 
                     type="text" 
                     required 
                     value={nombreUsuario}
                     onChange={(e) => setNombreUsuario(e.target.value)}
                     placeholder="Ej. carlos_mendoza" 
-                    className="w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" 
+                    className="w-full pl-10 pr-3 py-2.5 sm:py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
                   />
                 </div>
               </div>
             )}
 
-            {/* Campo Email */}
             <div>
-              <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Correo Institucional</label>
+              <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Correo Electrónico</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Mail size={16} className="text-gray-400"/></div>
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"><Mail size={16} className="text-gray-400"/></div>
                 <input 
                   type="email" 
                   required 
                   value={correo}
                   onChange={(e) => setCorreo(e.target.value)}
                   placeholder="operario@granja.com" 
-                  className="w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" 
+                  className="w-full pl-10 pr-3 py-2.5 sm:py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
                 />
               </div>
             </div>
 
-            {/* Campo Contraseña */}
             <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider">Contraseña</label>
-                {isLogin && <a href="#" className="text-[10px] font-bold text-[#0b5c36] hover:underline">¿Olvidó su clave?</a>}
-              </div>
+              <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Contraseña</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Lock size={16} className="text-gray-400"/></div>
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"><Lock size={16} className="text-gray-400"/></div>
                 <input 
                   type="password" 
                   required 
                   value={contrasena}
                   onChange={(e) => setContrasena(e.target.value)}
                   placeholder="••••••••" 
-                  className="w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" 
+                  className="w-full pl-10 pr-3 py-2.5 sm:py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
                 />
               </div>
             </div>
 
-            {/* Campo Teléfono / Datos de Contacto (Solo en Registro) */}
             {!isLogin && (
-              <div className="animate-in fade-in slide-in-from-top-2 duration-300">
+              <div>
                 <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-1.5">Teléfono / Contacto</label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><User size={16} className="text-gray-400"/></div>
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none"><User size={16} className="text-gray-400"/></div>
                   <input 
                     type="text" 
                     required 
                     value={datosContacto}
                     onChange={(e) => setDatosContacto(e.target.value)}
                     placeholder="Ej. +51 987654321" 
-                    className="w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b5c36] text-gray-700 bg-gray-50" 
+                    className="w-full pl-10 pr-3 py-2.5 sm:py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-[#0b4628] text-gray-700 bg-gray-50" 
                   />
                 </div>
               </div>
             )}
 
-            {/* Botón Principal */}
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full bg-[#0b5c36] text-white py-3.5 rounded-xl text-sm font-bold shadow-md shadow-green-900/20 hover:bg-[#08482a] transition-colors mt-4 flex justify-center items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full bg-[#0b4628] text-white py-3 rounded-xl text-sm font-bold shadow-xs hover:bg-[#083820] transition-colors mt-2 cursor-pointer disabled:opacity-50"
             >
               {loading ? 'Procesando...' : (isLogin ? 'Ingresar al Panel Operativo' : 'Registrar Cuenta de Operario')} 
             </button>
           </form>
 
-          {/* Toggle Login/Registro */}
-          <div className="mt-8 text-center border-t border-gray-100 pt-6">
-            <p className="text-sm text-gray-600">
+          <div className="mt-5 text-center border-t border-gray-100 pt-4">
+            <p className="text-xs sm:text-sm text-gray-600">
               {isLogin ? '¿No tiene cuenta asignada?' : '¿Ya tiene credenciales de acceso?'}
               <button 
+                type="button"
                 onClick={() => { setIsLogin(!isLogin); setErrorMsg(''); }} 
-                className="ml-1 font-bold text-[#0b5c36] hover:underline cursor-pointer"
+                className="ml-1.5 font-bold text-[#0b4628] hover:underline cursor-pointer"
               >
                 {isLogin ? 'Solicitar registro' : 'Iniciar sesión aquí'}
               </button>
@@ -1754,6 +2330,121 @@ function AuthScreen({ onLogin }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ==========================================
+// COMPONENTE: CENTRO DE INTELIGENCIA (CHAT IA)
+// ==========================================
+function ModuloAsistenteIA() {
+  const [mensajes, setMensajes] = useState([
+    { rol: 'ia', texto: '¡Hola! Bienvenido al Centro de Consultas de AgroDuck. Escribe tu duda avícola aquí.', esError: false }
+  ]);
+  const [input, setInput] = useState('');
+  const [cargando, setCargando] = useState(false);
+
+  const enviarMensaje = async (e) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+    
+    const nuevo = { rol: 'usuario', texto: input };
+    setMensajes((prev) => [...prev, nuevo]);
+    setInput('');
+    setCargando(true);
+
+    try {
+      const res = await fetchConTimeout(`${API_URL}/api/ia/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta: nuevo.texto }),
+      }, 15000);
+      const data = await res.json();
+      
+      if (data.success && data.chat?.respuesta_asistente) {
+        setMensajes((prev) => [...prev, { rol: 'ia', texto: data.chat.respuesta || data.chat.respuesta_asistente, fuentes: data.chat.fuentes || [], esError: false }]);
+      } else {
+        let msjError = '⚠️ Error: ' + (data.error || 'No se pudo procesar la consulta.');
+        if (String(data.error || '').includes('429')) {
+          msjError = '⚠️ Límite de consultas alcanzado por hoy. Inténtalo más tarde.';
+        }
+        setMensajes((prev) => [...prev, { rol: 'ia', texto: msjError, esError: true }]);
+      }
+    } catch (error) {
+      const msg = error.name === 'AbortError'
+        ? '⚠️ La consulta tardó demasiado. Inténtalo de nuevo.'
+        : '⚠️ El servidor está desconectado o no responde.';
+      setMensajes((prev) => [...prev, { rol: 'ia', texto: msg, esError: true }]);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-2xl shadow-xs border border-gray-200 h-[calc(100dvh-5rem)] flex flex-col overflow-hidden">
+      <div className="bg-[#0b4628] text-white p-4 sm:p-5 shrink-0">
+        <h2 className="font-bold text-lg sm:text-xl flex items-center gap-2.5">
+          <BotMessageSquare size={22} /> Centro de Inteligencia AgroDuck
+        </h2>
+        <p className="text-emerald-200 text-xs sm:text-sm mt-0.5">
+          Consultas técnicas sobre lotes, nutrición, sanidad e incubación.
+        </p>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-50 flex flex-col gap-3.5">
+        {mensajes.map((msg, i) => (
+          <div
+            key={i}
+            className={`p-3.5 sm:p-4 rounded-2xl max-w-[88%] sm:max-w-[75%] text-xs sm:text-sm leading-relaxed break-words shadow-2xs ${
+              msg.rol === 'ia'
+                ? (msg.esError
+                    ? 'bg-red-50 border border-red-200 text-red-700 self-start'
+                    : 'bg-white border border-gray-200 self-start text-slate-800')
+                : 'bg-[#0b4628] text-white self-end'
+            }`}
+          >
+            {msg.texto}
+            {msg.fuentes && msg.fuentes.length > 0 && (
+              <div className="mt-2 pt-2 border-t border-gray-200 flex flex-wrap gap-1.5">
+                <span className="text-[11px] font-semibold text-gray-500">Fuentes:</span>
+                {msg.fuentes.map((fuente, idx) => (
+                  <span
+                    key={idx}
+                    className="text-[11px] bg-emerald-50 text-[#0b4628] border border-emerald-200 px-2 py-0.5 rounded-full"
+                  >
+                    {fuente}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        
+        {cargando && (
+          <div className="bg-white border border-gray-200 px-3.5 py-2.5 rounded-2xl self-start flex items-center gap-2 text-[#0b4628] text-xs font-medium animate-pulse max-w-full">
+            <span className="w-2 h-2 rounded-full bg-[#0b4628] shrink-0" />
+            <span className="truncate">El asistente está analizando tu consulta...</span>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={enviarMensaje} className="p-3 sm:p-4 bg-white border-t border-gray-200 flex gap-2 sm:gap-3 shrink-0">
+        <input 
+          type="text" 
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Escribe tu consulta avícola..." 
+          className="flex-1 min-w-0 px-3.5 py-2.5 sm:py-3 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-[#0b4628] bg-gray-50 disabled:bg-gray-100"
+          disabled={cargando}
+        />
+        <button 
+          type="submit" 
+          disabled={cargando || !input.trim()}
+          className="bg-[#0b4628] text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-xs sm:text-sm disabled:opacity-50 hover:bg-[#083820] transition-colors cursor-pointer shrink-0"
+        >
+          {cargando ? '...' : 'Preguntar'}
+        </button>
+      </form>
     </div>
   );
 }
